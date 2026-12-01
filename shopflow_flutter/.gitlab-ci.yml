@@ -1,0 +1,151 @@
+# Pipeline de CI/CD do ShopFlow (monorepo Flutter Web com pub workspaces).
+#
+# quality → formatação e análise estática
+# test    → testes unitários/widget de todos os pacotes, com cobertura
+# e2e     → cenários E2E do login (patrol) contra o Firebase Auth Emulator
+# build   → build web de release
+# deploy  → publicação no GitLab Pages (manual, apenas na branch padrão)
+
+image: ghcr.io/cirruslabs/flutter:3.50.0
+
+stages:
+  - quality
+  - test
+  - e2e
+  - build
+  - deploy
+
+variables:
+  PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
+  # Sobrescreva em Settings > CI/CD > Variables por ambiente.
+  API_BASE_URL: "https://dummyjson.com"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+default:
+  cache:
+    key:
+      files:
+        - pubspec.lock
+    paths:
+      - .pub-cache/
+  before_script:
+    - flutter --version
+    # Um único pub get resolve todo o workspace.
+    - flutter pub get
+
+format:
+  stage: quality
+  script:
+    - dart format --output=none --set-exit-if-changed .
+
+analyze:
+  stage: quality
+  script:
+    - flutter analyze --fatal-infos --fatal-warnings
+
+codegen:
+  stage: quality
+  # Garante que os arquivos *.g.dart commitados estão atualizados.
+  script:
+    - |
+      for dir in packages/* features/*; do
+        if [ -f "$dir/pubspec.yaml" ] && grep -q "build_runner" "$dir/pubspec.yaml"; then
+          (cd "$dir" && dart run build_runner build --delete-conflicting-outputs)
+        fi
+      done
+    - git diff --exit-code -- '*.g.dart'
+
+test:
+  stage: test
+  script:
+    - bash tool/test_all.sh --coverage
+  coverage: '/Total coverage: \d+\.\d+%/'
+  artifacts:
+    when: always
+    paths:
+      - "**/coverage/lcov.info"
+    expire_in: 7 days
+
+# Cenários E2E do login (docs/testes/cenarios-login.md) no app real, em um
+# Chromium headless, contra o Firebase Auth Emulator: não usa o projeto
+# Firebase real nem segredos (o usuário de teste só existe no emulador).
+e2e_login:
+  stage: e2e
+  timeout: 30 minutes
+  interruptible: true
+  variables:
+    FIREBASE_TOOLS_VERSION: "15.37.0"
+    PATROL_CLI_VERSION: "4.10.0"
+    NODE_MAJOR: "22"
+    # Caches de npm e dos navegadores do Playwright dentro do projeto.
+    npm_config_cache: "$CI_PROJECT_DIR/.cache/npm"
+    PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.cache/ms-playwright"
+  cache:
+    - key:
+        files:
+          - pubspec.lock
+      paths:
+        - .pub-cache/
+    - key: e2e-tools-v1
+      paths:
+        - .cache/
+  before_script:
+    # Java 21 (Firebase emulators), jq/curl (script de seed) e Node.js
+    # (firebase-tools e Playwright, usado pelo patrol na web).
+    - apt-get update
+    - apt-get install -y --no-install-recommends ca-certificates curl gnupg jq openjdk-21-jre-headless
+    - export PATH="/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH"
+    - install -d -m 0755 /etc/apt/keyrings
+    - curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+    - echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+    - apt-get update && apt-get install -y --no-install-recommends nodejs
+    - java -version && node --version
+    - npm install -g "firebase-tools@${FIREBASE_TOOLS_VERSION}"
+    - flutter pub get
+    - dart pub global activate patrol_cli "$PATROL_CLI_VERSION"
+    - export PATH="$PATH:$PUB_CACHE/bin"
+    # Chromium do Playwright + bibliotecas do sistema. O Flutter também
+    # precisa enxergar um Chrome para aceitar `--device chrome`.
+    - npx -y playwright install --with-deps chromium
+    - export CHROME_EXECUTABLE="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -path '*chrome-linux*/chrome' | head -n 1)"
+    - echo "CHROME_EXECUTABLE=$CHROME_EXECUTABLE"
+  script:
+    - bash tool/e2e_login_emulator.sh
+  artifacts:
+    when: always
+    paths:
+      - playwright-report/
+      - test-results/
+      - firebase-debug.log
+    expire_in: 7 days
+
+build_web:
+  stage: build
+  script:
+    - flutter build web --release --dart-define=API_BASE_URL=$API_BASE_URL
+  artifacts:
+    paths:
+      - build/web
+    expire_in: 7 days
+
+pages:
+  stage: deploy
+  needs: [build_web]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  before_script: []
+  script:
+    - flutter pub get
+    - flutter build web --release --base-href "/$CI_PROJECT_NAME/" --dart-define=API_BASE_URL=$API_BASE_URL
+    - rm -rf public && cp -r build/web public
+    # Fallback de SPA: rotas como /catalogo/1 são resolvidas pelo go_router.
+    - cp public/index.html public/404.html
+  artifacts:
+    paths:
+      - public

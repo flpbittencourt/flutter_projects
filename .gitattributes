@@ -1,0 +1,8 @@
+# Normaliza fins de linha no repositório (LF), independentemente do SO.
+* text=auto
+# Scripts shell precisam de LF para rodar nos runners Linux.
+*.sh text eol=lf
+# Scripts do Windows mantêm CRLF ao fazer checkout.
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

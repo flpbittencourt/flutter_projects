@@ -1,0 +1,50 @@
+name: shopflow_flutter
+description: "ShopFlow — app shell da aplicação web de simulação de vendas."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+# Monorepo com pub workspaces: um único `flutter pub get` na raiz resolve
+# todos os pacotes, garantindo versões consistentes entre eles.
+# Ao criar um microfrontend, adicione-o aqui e em `dependencies`
+# (veja features/README.md).
+workspace:
+  - packages/core
+  - packages/design_system
+  - features/auth
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  material_ui: ^1.1.0
+  flutter_bloc: ^9.1.2
+  get_it: ^9.3.0
+  go_router: ^18.1.5
+  shopflow_core:
+    path: packages/core
+  shopflow_design_system:
+    path: packages/design_system
+  feature_auth:
+    path: features/auth
+  firebase_core: ^5.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  bloc_test: ^10.0.1
+  mocktail: ^1.0.5
+  patrol: ^4.12.0
+  dio: ^5.11.1
+
+flutter:
+  uses-material-design: true
+
+# Testes E2E (patrol_cli): `patrol test --device chrome`
+patrol:
+  app_name: ShopFlow
+  test_directory: patrol_test

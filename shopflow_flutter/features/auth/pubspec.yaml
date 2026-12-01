@@ -1,0 +1,27 @@
+name: feature_auth
+description: "Microfrontend de autenticação (Firebase Auth): sessão e forma de login."
+publish_to: 'none'
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  firebase_auth: ^7.1.0
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.2
+  get_it: ^9.3.0
+  go_router: ^18.1.5
+  material_ui: ^1.1.0
+  shopflow_core:
+    path: ../../packages/core
+  shopflow_design_system:
+    path: ../../packages/design_system
+
+dev_dependencies:
+  bloc_test: ^10.0.1
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.5

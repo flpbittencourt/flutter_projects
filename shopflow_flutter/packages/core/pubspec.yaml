@@ -1,0 +1,22 @@
+name: shopflow_core
+description: "Núcleo compartilhado: erros, Either, casos de uso, rede (Dio) e contratos de DI/módulos."
+publish_to: 'none'
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  dartz: ^0.10.1
+  dio: ^5.11.1
+  equatable: ^3.0.0
+  flutter:
+    sdk: flutter
+  get_it: ^9.3.0
+  go_router: ^18.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.5

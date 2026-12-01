@@ -1,0 +1,55 @@
+# Regras de análise estática compartilhadas por TODO o workspace.
+# Os pacotes em packages/ e features/ herdam este arquivo automaticamente
+# (o analyzer usa o analysis_options.yaml mais próximo subindo as pastas).
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - "**/build/**"
+    - web/**
+    - "**/*.g.dart"
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    # Promove problemas comuns a erro para quebrar o pipeline de CI.
+    missing_required_param: error
+    missing_return: error
+    must_be_immutable: error
+    invalid_annotation_target: ignore # necessário com json_serializable
+
+linter:
+  rules:
+    # Estilo e consistência
+    - always_declare_return_types
+    - directives_ordering
+    - prefer_single_quotes
+    - sort_constructors_first
+    - sort_unnamed_constructors_first
+    - unnecessary_lambdas
+    - unnecessary_parenthesis
+    - use_super_parameters
+    # Imutabilidade (estados BLoC/Equatable, entidades e value objects)
+    - prefer_const_constructors
+    - prefer_const_declarations
+    - prefer_final_fields
+    - prefer_final_locals
+    - prefer_final_in_for_each
+    # Segurança e boas práticas
+    - avoid_dynamic_calls
+    - avoid_print
+    - avoid_slow_async_io
+    - avoid_void_async
+    - cancel_subscriptions
+    - close_sinks
+    - unawaited_futures
+    - only_throw_errors
+    - prefer_relative_imports
+    - throw_in_finally
+    - use_build_context_synchronously
+    # Arquitetura: impede importar `src/` de outro pacote (encapsulamento
+    # dos microfrontends — consuma somente a API pública exportada).
+    - implementation_imports
+    - depend_on_referenced_packages
