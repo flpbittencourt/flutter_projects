@@ -37,7 +37,7 @@ jobs:
     name: Formatação, análise e codegen
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -62,7 +62,7 @@ jobs:
     name: Testes unitários e de widget
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -91,11 +91,11 @@ jobs:
           cache: true
       # Java 21: Firebase emulators. Node: firebase-tools e Playwright
       # (usado pelo patrol na web). Chrome e jq já vêm no ubuntu-latest.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - run: flutter pub get
@@ -107,7 +107,21 @@ jobs:
           npx -y playwright install --with-deps chromium
       # O script detecta CI=true e roda o navegador em modo headless.
       - name: Cenários de login contra o Firebase Auth Emulator
-        run: bash tool/e2e_login_emulator.sh
+        run: bash tool/e2e_login_emulator.sh 2>&1 | tee e2e-output.log
+      # Em caso de falha, publica o final da saída como anotação de erro,
+      # visível no resumo da execução sem precisar abrir o log completo.
+      - name: Resumo da falha
+        if: failure()
+        run: |
+          if [ -f e2e-output.log ]; then
+            # Remove cores ANSI e codifica % e quebras de linha para o
+            # formato de anotação do GitHub (%25 e %0A).
+            summary=$(tail -n 60 e2e-output.log | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | tail -c 3500)
+            summary="${summary//'%'/'%25'}"
+            summary="${summary//$'\n'/'%0A'}"
+            echo "::error title=E2E do login falhou::${summary}"
+          fi
+          [ -f firebase-debug.log ] && tail -n 40 firebase-debug.log || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,6 +130,7 @@ jobs:
             ${{ env.PROJECT_DIR }}/playwright-report/
             ${{ env.PROJECT_DIR }}/test-results/
             ${{ env.PROJECT_DIR }}/firebase-debug.log
+            ${{ env.PROJECT_DIR }}/e2e-output.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -123,7 +138,7 @@ jobs:
     name: Build web (release)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

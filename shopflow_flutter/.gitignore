@@ -65,3 +65,4 @@ ui-debug.log
 
 # Gerado pelo patrol a cada execução (não versionar)
 test_bundle.dart
+e2e-output.log
