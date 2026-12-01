@@ -1,11 +1,11 @@
 {
-    "name": "shopflow_flutter",
-    "short_name": "shopflow_flutter",
+    "name": "ShopFlow",
+    "short_name": "ShopFlow",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FCF8FF",
+    "theme_color": "#4F46E5",
+    "description": "ShopFlow: simulação de loja virtual em Flutter Web.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "pt-BR"
 }
