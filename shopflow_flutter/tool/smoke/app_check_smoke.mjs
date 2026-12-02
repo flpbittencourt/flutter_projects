@@ -13,6 +13,7 @@
 //
 // Segurança: não imprime chaves nem tokens (só URLs sem query string, códigos
 // HTTP e mensagens de erro do Firebase). As credenciais usadas são fictícias.
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -26,7 +27,8 @@ if (!url) {
 mkdirSync(outDir, { recursive: true });
 
 const FAKE_EMAIL = 'teste.fumaca@example.com';
-const FAKE_PASSWORD = 'senha-ficticia-123';
+// Gerada a cada execução: nenhuma senha (nem fictícia) fica escrita no código.
+const fakePassword = randomUUID();
 const EXPECTED_ERROR = 'E-mail ou senha incorretos.';
 
 const strip = (u) => u.split('?')[0];
@@ -95,7 +97,7 @@ try {
     await page.getByRole('textbox', { name: /E-mail/ }).click();
     await page.keyboard.type(FAKE_EMAIL);
     await page.getByRole('textbox', { name: /Senha/ }).click();
-    await page.keyboard.type(FAKE_PASSWORD);
+    await page.keyboard.type(fakePassword);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
     // 5. A mensagem (SnackBar, some em ~4 s) aparece depois das chamadas.
