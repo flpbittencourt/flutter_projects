@@ -20,7 +20,7 @@ do site.
 - [ ] Abra <https://console.cloud.google.com/apis/credentials> e selecione o projeto `shopflow-f6589`.
 - [ ] *Criar credenciais → Chave de API*. Renomeie para `ShopFlow Web (restrita)`.
 - [ ] Em **Restrições de aplicativo**, escolha *Sites (referenciadores HTTP)* e adicione só estes endereços:
-  - `https://flpbittencourt.github.io/flutter_projects/*` (site publicado)
+  - `https://flpbittencourt.github.io/*` (site publicado; **sem o caminho**: em chamadas para outros domínios o navegador envia só a origem, sem `/flutter_projects/`, e uma regra com caminho bloqueia o login)
   - `https://shopflow-f6589.firebaseapp.com/*` (tela do login com Google, que usa a chave)
   - `http://localhost:5000/*` (desenvolvimento; rode com `--web-port 5000`)
 - [ ] Em **Restrições de API**, escolha *Restringir chave* e marque só:

@@ -21,8 +21,16 @@ Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Precisa terminar antes de qualquer uso do Firebase (ex.: FirebaseAuth
   // registrado na DI pelo futuro microfrontend de autenticação).
-  // `firebase_options.dart` é gerado por `flutterfire configure`.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // As opções vêm de --dart-define-from-file=config/firebase.web.json.
+  final FirebaseOptions firebaseOptions;
+  try {
+    firebaseOptions = DefaultFirebaseOptions.currentPlatform;
+  } on StateError catch (error) {
+    // Sem configuração, mostra o motivo na tela em vez de uma página branca.
+    runApp(_ConfigErrorApp(message: error.message));
+    return;
+  }
+  await Firebase.initializeApp(options: firebaseOptions);
   // URLs limpas na web (`/catalogo` em vez de `/#/catalogo`).
   usePathUrlStrategy();
   Bloc.observer = const AppBlocObserver();
@@ -63,4 +71,42 @@ Widget createApp({
     ),
     themeCubit: themeCubit,
   );
+}
+
+/// Tela exibida quando o app foi compilado sem a configuração do Firebase.
+class _ConfigErrorApp extends StatelessWidget {
+  const _ConfigErrorApp({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.settings_suggest_outlined, size: 48),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'O app foi iniciado sem a configuração do Firebase.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(message, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
