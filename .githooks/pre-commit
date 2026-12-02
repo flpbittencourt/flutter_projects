@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Bloqueia commits que contenham chaves de API, tokens ou arquivos de segredo.
+# Ativação (uma vez por clone): git config core.hooksPath .githooks
+# Detalhes: shopflow_flutter/docs/seguranca/chaves-de-api.md
+#
+# Usa o gitleaks quando instalado (detecção completa). Sem ele, aplica uma
+# verificação básica por expressões regulares sobre as linhas adicionadas.
+set -euo pipefail
+
+fail() {
+  echo "" >&2
+  echo "✖ COMMIT BLOQUEADO: possível segredo detectado." >&2
+  echo "  $1" >&2
+  echo "  Mova o valor para um arquivo local ignorado (ex.: config/*.json) ou para" >&2
+  echo "  os secrets do CI. Veja shopflow_flutter/docs/seguranca/chaves-de-api.md." >&2
+  echo "  Falso positivo? Ajuste o .gitleaks.toml (nunca use --no-verify)." >&2
+  exit 1
+}
+
+# 1) Arquivos que nunca devem ser versionados, mesmo com `git add -f`.
+forbidden='(^|/)(\.env(\..+)?|.*\.(pem|p12|jks|keystore)|service-account[^/]*\.json|google-services\.json|GoogleService-Info\.plist|e2e\.env\.json)$'
+while IFS= read -r file; do
+  [[ -z "$file" ]] && continue
+  [[ "$file" =~ \.example(\.[a-z]+)?$ ]] && continue
+  if [[ "$file" =~ $forbidden ]] || [[ "$file" =~ (^|/)config/[^/]+\.json$ ]]; then
+    fail "Arquivo de segredo no commit: $file"
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+# 2) Conteúdo.
+if command -v gitleaks >/dev/null 2>&1; then
+  if gitleaks help git >/dev/null 2>&1; then
+    gitleaks git --staged --redact --no-banner -v || fail "O gitleaks encontrou segredos (veja acima)."
+  else
+    gitleaks protect --staged --redact --no-banner -v || fail "O gitleaks encontrou segredos (veja acima)."
+  fi
+  exit 0
+fi
+
+patterns=(
+  'AIza[0-9A-Za-z_-]{35}'                       # Google / Firebase API key
+  'AKIA[0-9A-Z]{16}'                            # AWS access key
+  'gh[pousr]_[0-9A-Za-z]{36,}'                  # GitHub token
+  'github_pat_[0-9A-Za-z_]{40,}'                # GitHub fine-grained token
+  'glpat-[0-9A-Za-z_-]{20,}'                    # GitLab token
+  'xox[baprs]-[0-9A-Za-z-]{10,}'                # Slack token
+  'sk-(ant-|proj-)?[0-9A-Za-z_-]{20,}'          # Anthropic / OpenAI key
+  'sk_live_[0-9A-Za-z]{20,}'                    # Stripe live key
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----'          # chave privada
+  '"type": *"service_account"'                  # conta de serviço do Google
+)
+added=$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+[^+]' || true)
+for p in "${patterns[@]}"; do
+  if grep -Eq -- "$p" <<<"$added"; then
+    fail "Padrão encontrado nas linhas adicionadas: $p"
+  fi
+done
+echo "ℹ pre-commit: verificação básica OK. Instale o gitleaks para a verificação completa." >&2

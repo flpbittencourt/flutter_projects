@@ -4,7 +4,12 @@
 # Na branch main, se todas as verificações passarem, publica no GitHub Pages:
 #   https://flpbittencourt.github.io/flutter_projects/
 #
+# secrets → bloqueia chaves/tokens versionados (gitleaks)
 # quality → test → e2e → build → deploy (somente main)
+#
+# A configuração do Firebase NÃO fica no repositório: vem dos secrets
+# FIREBASE_* (Settings > Secrets and variables > Actions). Veja
+# shopflow_flutter/docs/seguranca/chaves-de-api.md.
 name: ShopFlow CI/CD
 
 on:
@@ -35,6 +40,45 @@ defaults:
     working-directory: shopflow_flutter
 
 jobs:
+  secrets:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Instalar gitleaks (com verificação do checksum)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$file"
+          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $file$" | sha256sum -c -
+          tar -xzf "$file" gitleaks && sudo mv gitleaks /usr/local/bin/
+      # Arquivos atuais: nenhum segredo pode existir no código publicado.
+      - name: Varrer os arquivos do repositório
+        run: gitleaks dir . --redact --no-banner -v
+      # Commits novos deste push/PR: pega também segredos que foram
+      # adicionados e removidos no meio do caminho (continuam no histórico).
+      - name: Varrer os commits novos
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          range=""
+          if [ -n "$BASE_SHA" ]; then range="$BASE_SHA..HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then range="$BEFORE..HEAD"
+          fi
+          if [ -n "$range" ]; then
+            gitleaks git . --log-opts="$range" --redact --no-banner -v
+          else
+            echo "Sem intervalo de commits (branch nova ou execução manual): só os arquivos foram varridos."
+          fi
+
   quality:
     name: Formatação, análise e codegen
     runs-on: ubuntu-24.04
@@ -147,12 +191,34 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Monta a configuração do Firebase a partir dos secrets, só no runner
+      # (o arquivo é ignorado pelo git e apagado logo após o build).
+      - name: Configuração do Firebase (secrets)
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
+        run: |
+          for name in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Secret ausente::Cadastre o secret $name (veja docs/seguranca/chaves-de-api.md)."
+              exit 1
+            fi
+          done
+          mkdir -p config
+          jq -n 'env | with_entries(select(.key | startswith("FIREBASE_")))' > config/firebase.web.json
       # Site de projeto do GitHub Pages: servido em /flutter_projects/.
       - name: flutter build web
         run: |
           flutter build web --release \
             --base-href "/${{ github.event.repository.name }}/" \
-            --dart-define=API_BASE_URL=$API_BASE_URL
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define-from-file=config/firebase.web.json
+          rm -f config/firebase.web.json
           # Fallback de SPA: recarregar /entrar (ou um deep link) cai no
           # 404.html, que é o próprio app; o go_router resolve a rota.
           cp build/web/index.html build/web/404.html
@@ -163,7 +229,7 @@ jobs:
   deploy:
     name: Publicar no GitHub Pages
     # Só publica a main, e só se TODAS as verificações passaram.
-    needs: [quality, test, e2e, build]
+    needs: [secrets, quality, test, e2e, build]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:

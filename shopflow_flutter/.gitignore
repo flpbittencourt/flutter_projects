@@ -66,3 +66,18 @@ ui-debug.log
 # Gerado pelo patrol a cada execução (não versionar)
 test_bundle.dart
 e2e-output.log
+
+# Segredos e configurações locais: NUNCA versionar (veja docs/seguranca/chaves-de-api.md).
+# Só os modelos *.example.json vão para o git.
+config/*.json
+!config/*.example.json
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+service-account*.json
+google-services.json
+GoogleService-Info.plist

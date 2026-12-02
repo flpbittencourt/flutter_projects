@@ -23,6 +23,7 @@ build ───┘
 
 | Job | O que garante |
 |---|---|
+| `secrets` | gitleaks: bloqueia chaves e tokens nos arquivos e nos commits novos |
 | `quality` | formatação, `flutter analyze` sem avisos e `*.g.dart` atualizados |
 | `test` | testes unitários/widget de todos os pacotes, com cobertura |
 | `e2e` | os 7 cenários de login no Chromium, contra o Firebase Auth Emulator ([docs/testes/cenarios-login.md](docs/testes/cenarios-login.md)) |
@@ -30,6 +31,8 @@ build ───┘
 | `deploy` | publica no GitHub Pages **apenas se todos os anteriores passarem** |
 
 Configuração única no GitHub: *Settings → Pages → Source: GitHub Actions*.
+Cadastre também os secrets `FIREBASE_*` em *Settings → Secrets and variables →
+Actions* ([docs/seguranca/chaves-de-api.md](docs/seguranca/chaves-de-api.md)).
 No Firebase, `flpbittencourt.github.io` precisa estar em *Authentication →
 Settings → Authorized domains*. Para trocar a API de dados, crie a variável
 `API_BASE_URL` em *Settings → Secrets and variables → Actions → Variables*.
@@ -80,11 +83,17 @@ As features não dependem umas das outras. O shell é o único que conhece todas
 
 ## Comandos
 
+> **Chaves e segredos não ficam no repositório.** Antes de rodar, copie
+> `config/firebase.web.example.json` para `config/firebase.web.json` (ignorado
+> pelo git) e preencha. Ative o bloqueio de segredos uma vez por clone com
+> `git config core.hooksPath .githooks`. Guia completo e checklist do console:
+> [docs/seguranca/chaves-de-api.md](docs/seguranca/chaves-de-api.md).
+
 | Ação | Comando |
 |---|---|
 | Instalar dependências | `flutter pub get` |
-| Rodar no navegador | `flutter run -d chrome` |
-| Trocar a API | `flutter run -d chrome --dart-define=API_BASE_URL=https://...` |
+| Rodar no navegador | `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/firebase.web.json` |
+| Trocar a API | acrescente `--dart-define=API_BASE_URL=https://...` ao comando acima |
 | Analisar | `flutter analyze` |
 | Formatar | `dart format .` |
 | Testar tudo | `bash tool/test_all.sh` ou `.\tool\test_all.ps1` |
@@ -93,13 +102,13 @@ As features não dependem umas das outras. O shell é o único que conhece todas
 | Testes E2E | `patrol test --device chrome` (requer `dart pub global activate patrol_cli`) |
 | Testes E2E do login (emulador) | `.\tool\e2e_login_emulator.ps1` ou `bash tool/e2e_login_emulator.sh` |
 | Testes E2E do login (Firebase real) | `.\tool\e2e_login.ps1` ou `bash tool/e2e_login.sh` (cenários e configuração do usuário de teste em [docs/testes/cenarios-login.md](docs/testes/cenarios-login.md)) |
-| Build de produção | `flutter build web --release` |
+| Build de produção | `flutter build web --release --dart-define-from-file=config/firebase.web.json` |
 
 ## Serviços externos
 
 | Responsabilidade | Serviço | Observações |
 |---|---|---|
-| **Identidade** (login, sessão, token) | Firebase Authentication, projeto `shopflow-f6589` | E-mail/senha e Google. Configuração em `lib/firebase_options.dart` (gerado por `flutterfire configure`) |
+| **Identidade** (login, sessão, token) | Firebase Authentication, projeto `shopflow-f6589` | E-mail/senha e Google. Valores injetados no build a partir de `config/firebase.web.json` (local) ou dos secrets `FIREBASE_*` (CI); veja [docs/seguranca/chaves-de-api.md](docs/seguranca/chaves-de-api.md) |
 | **Dados da loja** (produtos, carrinhos) | [DummyJSON](https://dummyjson.com) | API pública e gratuita, sem cadastro. Escritas (POST/PUT) são simuladas e não persistem |
 
 - O **login da DummyJSON (`/auth/*`) não é usado**. O Firebase é a única

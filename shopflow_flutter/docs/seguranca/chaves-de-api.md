@@ -1,0 +1,158 @@
+# Chaves de API e segredos no ShopFlow
+
+**Regra do projeto: nenhuma chave, token, senha ou credencial é versionada.**
+Valores reais ficam em arquivos locais ignorados pelo git ou nos secrets do CI.
+
+## 1. Incidente de 02/12/2026
+
+A chave web do Firebase (`apiKey`) estava escrita em `lib/firebase_options.dart`
+desde o commit `501b04b` e foi enviada ao GitHub. O arquivo agora lê os valores
+de variáveis de compilação, mas **a chave antiga continua no histórico do git**.
+Por isso ela precisa ser **substituída e revogada** (seções 2.A a 2.C).
+
+## 2. Checklist do console
+
+Siga na ordem. Revogar a chave antiga antes de publicar a nova derruba o login
+do site.
+
+### A. Criar uma chave nova e restrita (Google Cloud Console)
+
+- [ ] Abra <https://console.cloud.google.com/apis/credentials> e selecione o projeto `shopflow-f6589`.
+- [ ] *Criar credenciais → Chave de API*. Renomeie para `ShopFlow Web (restrita)`.
+- [ ] Em **Restrições de aplicativo**, escolha *Sites (referenciadores HTTP)* e adicione só estes endereços:
+  - `https://flpbittencourt.github.io/flutter_projects/*` (site publicado)
+  - `https://shopflow-f6589.firebaseapp.com/*` (tela do login com Google, que usa a chave)
+  - `http://localhost:5000/*` (desenvolvimento; rode com `--web-port 5000`)
+- [ ] Em **Restrições de API**, escolha *Restringir chave* e marque só:
+  - `Identity Toolkit API`
+  - `Token Service API`
+
+  Ao adotar outro serviço do Firebase, libere só a API dele (Firestore → `Cloud Firestore API`; Analytics → `Firebase Installations API`).
+- [ ] Salve. As restrições levam até 5 minutos para valer.
+
+### B. Trocar a chave em todos os lugares
+
+- [ ] **Local:** atualize `FIREBASE_API_KEY` em `config/firebase.web.json`.
+- [ ] **GitHub:** em *Settings → Secrets and variables → Actions → New repository secret*, crie:
+
+  | Secret | Valor (Console do Firebase → Configurações do projeto → app web) |
+  |---|---|
+  | `FIREBASE_API_KEY` | a chave **nova** do passo A |
+  | `FIREBASE_APP_ID` | `appId` |
+  | `FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
+  | `FIREBASE_PROJECT_ID` | `projectId` |
+  | `FIREBASE_AUTH_DOMAIN` | `authDomain` |
+  | `FIREBASE_STORAGE_BUCKET` | `storageBucket` |
+  | `FIREBASE_MEASUREMENT_ID` | `measurementId` (opcional) |
+
+- [ ] **GitLab (se espelhar):** crie as mesmas variáveis em *Settings → CI/CD → Variables*, marcando *Masked* e *Protected*.
+- [ ] Publique (push na `main`) e teste no site o login por e-mail e por Google.
+- [ ] Teste localmente: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/firebase.web.json`.
+
+### C. Revogar a chave exposta
+
+- [ ] Em *APIs e serviços → Credenciais*, exclua a chave antiga (normalmente `Browser key (auto created by Firebase)`). Faça isso **só depois** de confirmar o passo B.
+- [ ] Em *Security → Secret scanning* no GitHub, feche qualquer alerta da chave antiga como **Revoked**.
+
+### D. Firebase Authentication
+
+- [ ] *Authentication → Settings → Authorized domains*: mantenha só `localhost`, `shopflow-f6589.firebaseapp.com` e `flpbittencourt.github.io`. Remova o resto.
+- [ ] *Sign-in method*: desative os provedores que o app não usa.
+- [ ] *Settings → User actions*: ative a **proteção contra enumeração de e-mails**.
+
+### E. App Check (bloqueia chamadas de fora do app)
+
+- [ ] *App Check → Apps → app web*: registre com **reCAPTCHA Enterprise**.
+- [ ] Integre o pacote `firebase_app_check` no app. A site key do reCAPTCHA também entra por `--dart-define`.
+- [ ] Observe as métricas por alguns dias e só então ative a **aplicação obrigatória** em *Authentication*.
+
+### F. Custos e alertas
+
+- [ ] No plano Blaze, crie um orçamento com alertas em *Faturamento → Orçamentos e alertas* (50 %, 90 % e 100 %). No plano Spark não há cobrança.
+
+### G. GitHub
+
+- [ ] *Settings → Advanced Security*: ative **Secret scanning** e **Push protection**. Pushes com chaves conhecidas passam a ser recusados pelo próprio GitHub.
+
+### H. Opcional: limpar o histórico
+
+Revogar a chave (passo C) já a torna inútil. Remover do histórico só deixa o
+repositório limpo. Isso **reescreve todos os commits e exige force push**. Só
+faça com o repositório sem outros colaboradores e com um backup:
+
+```bash
+pip install git-filter-repo
+git filter-repo --replace-text <(echo 'CHAVE_ANTIGA==>REMOVIDA')
+git push --force --all
+```
+
+## 3. Como o projeto trata chaves agora
+
+| Camada | O que faz |
+|---|---|
+| `lib/firebase_options.dart` | Não tem valores. Lê `FIREBASE_*` com `String.fromEnvironment` e falha com mensagem clara se faltar algum. |
+| `config/firebase.web.json` | Valores locais. **Ignorado pelo git.** O modelo é `config/firebase.web.example.json`. |
+| Secrets do CI | O job de build gera o arquivo no runner, compila e apaga o arquivo. |
+| `.gitignore` | Ignora `config/*.json`, `.env*`, `*.pem`, `*.jks`, contas de serviço, `google-services.json` etc. |
+| `.githooks/pre-commit` | Bloqueia o commit se encontrar chaves (Google, AWS, GitHub, GitLab, Slack, OpenAI/Anthropic, Stripe, chaves privadas) ou arquivos de segredo. Usa o **gitleaks** quando instalado. |
+| Gitleaks no CI | Varre os arquivos e os commits novos a cada push (seção 5). |
+| E2E com emulador | Usa valores **fictícios** (`patrol_test/e2e.emulator.env.json`). Nenhuma chave real é necessária. |
+
+### Configuração em cada clone
+
+```bash
+git config core.hooksPath .githooks          # ativa o bloqueio de segredos
+cp config/firebase.web.example.json config/firebase.web.json   # e preencha
+winget install Gitleaks.Gitleaks             # opcional: verificação completa
+```
+
+**Não rode `flutterfire configure`.** Ele reescreve `lib/firebase_options.dart`
+com as chaves em texto puro. Se precisar rodar, copie os valores gerados para
+`config/firebase.web.json` e restaure o arquivo com
+`git restore lib/firebase_options.dart`.
+
+### Sobre a chave web do Firebase
+
+Num app web, toda configuração usada pelo navegador acaba no JavaScript
+publicado. Tirar a chave do repositório impede vazamento pelo código-fonte, mas
+**quem protege o projeto são as restrições da chave, as Security Rules e o App
+Check** (seção 2).
+
+Segredos de servidor nunca entram no app, nem por `--dart-define`. Isso vale
+para contas de serviço, Admin SDK, chaves de APIs pagas e chaves de pagamento.
+Eles ficam num backend (por exemplo, Cloud Functions lendo do Secret Manager), e
+o app chama esse backend.
+
+## 4. Regras para toda chave nova
+
+1. Classifique a chave antes de usar:
+   - **Pública por natureza** (Firebase web, site key do reCAPTCHA, chave de mapas no navegador): entra por `--dart-define` e **sempre com restrição** de domínio e de API no console.
+   - **Secreta** (servidor, pagamento, admin, chave de API paga): **só no backend**, lida de um gerenciador de segredos.
+2. Coloque o valor em `config/<nome>.json` (ignorado) e crie `config/<nome>.example.json` com valores fictícios.
+3. No CI, use secrets **mascarados**. Nunca dê `echo` no valor e nunca o envie como artefato.
+4. Use uma chave por ambiente (dev, produção), com o menor escopo possível.
+5. Programe a troca periódica das chaves secretas.
+6. Nunca use `git commit --no-verify` para passar pelo bloqueio. Se for falso positivo, ajuste o `.gitleaks.toml`.
+
+## 5. Proteções no CI
+
+**GitHub (`.github/workflows/shopflow.yml`)**
+- Job `secrets`: instala o gitleaks (com o download conferido por checksum) e varre os arquivos do repositório e os commits novos do push ou do PR. O `deploy` depende dele.
+- Job `build`: monta `config/firebase.web.json` a partir dos secrets `FIREBASE_*`, compila com `--dart-define-from-file` e apaga o arquivo. Se faltar um secret obrigatório, falha com mensagem clara.
+- PRs vindos de forks não recebem secrets, então o build deles falha. Isso é esperado.
+
+**GitLab (`.gitlab-ci.yml`)**
+- Estágio `secrets` com o job `gitleaks`, na imagem oficial com versão fixa.
+- `build_web` e `pages` conferem as variáveis `FIREBASE_*` e as passam como `--dart-define`. Cadastre-as como *Masked* e *Protected*.
+
+**Exceções do gitleaks (`.gitleaks.toml`):** só os modelos `*.example.json` e o
+usuário descartável do emulador (`patrol_test/e2e.emulator.env.json`). Nenhum
+desses arquivos pode receber credenciais reais.
+
+## 6. Se uma chave vazar
+
+1. **Revogue ou troque a chave na hora**, no console do provedor. Apagar o commit não basta.
+2. Atualize o arquivo local e os secrets do CI. Publique e confira.
+3. Veja nos logs do provedor se houve uso indevido.
+4. Feche os alertas (GitHub secret scanning) como *Revoked*.
+5. Registre aqui o que aconteceu e o que mudou para não se repetir.

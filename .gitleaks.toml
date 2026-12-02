@@ -1,0 +1,13 @@
+# Configuração do gitleaks (hook de pre-commit e CI).
+# Usa as regras padrão e acrescenta exceções para valores sabidamente falsos.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Modelos e valores fictícios de teste"
+paths = [
+  '''(^|/)[^/]+\.example\.json$''',
+  # Usuário descartável do Firebase Auth Emulator (local, sem acesso ao
+  # projeto real). Não coloque credenciais reais neste arquivo.
+  '''(^|/)patrol_test/e2e\.emulator\.env\.json$''',
+]

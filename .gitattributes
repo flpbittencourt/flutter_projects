@@ -6,3 +6,5 @@
 *.ps1 text eol=crlf
 *.png binary
 *.ico binary
+# Hooks do git rodam no Git Bash/Linux: precisam de LF.
+.githooks/* text eol=lf

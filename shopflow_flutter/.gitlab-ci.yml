@@ -9,6 +9,7 @@
 image: ghcr.io/cirruslabs/flutter:3.50.0
 
 stages:
+  - secrets
   - quality
   - test
   - e2e
@@ -19,6 +20,27 @@ variables:
   PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
   # Sobrescreva em Settings > CI/CD > Variables por ambiente.
   API_BASE_URL: "https://dummyjson.com"
+  # A configuração do Firebase NÃO fica no repositório: cadastre FIREBASE_*
+  # em Settings > CI/CD > Variables (Masked + Protected). Veja
+  # docs/seguranca/chaves-de-api.md.
+  FIREBASE_DEFINES: >-
+    --dart-define=FIREBASE_API_KEY=$FIREBASE_API_KEY
+    --dart-define=FIREBASE_APP_ID=$FIREBASE_APP_ID
+    --dart-define=FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID
+    --dart-define=FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID
+    --dart-define=FIREBASE_AUTH_DOMAIN=$FIREBASE_AUTH_DOMAIN
+    --dart-define=FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET
+    --dart-define=FIREBASE_MEASUREMENT_ID=$FIREBASE_MEASUREMENT_ID
+
+# Falha cedo, com mensagem clara, se algum valor obrigatório não foi cadastrado.
+.require_firebase: &require_firebase
+  - |
+    for name in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
+      if [ -z "$(printenv "$name")" ]; then
+        echo "Variável $name não cadastrada (veja docs/seguranca/chaves-de-api.md)." >&2
+        exit 1
+      fi
+    done
 
 workflow:
   rules:
@@ -37,6 +59,26 @@ default:
     - flutter --version
     # Um único pub get resolve todo o workspace.
     - flutter pub get
+
+# Varredura de segredos: nenhuma chave pode existir nos arquivos nem nos
+# commits novos.
+gitleaks:
+  stage: secrets
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: 0
+  cache: []
+  before_script: []
+  script:
+    - gitleaks dir . --redact --no-banner -v
+    - |
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        gitleaks git . --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..HEAD" --redact --no-banner -v
+      elif [ -n "$CI_COMMIT_BEFORE_SHA" ] && [ "$CI_COMMIT_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+        gitleaks git . --log-opts="$CI_COMMIT_BEFORE_SHA..HEAD" --redact --no-banner -v
+      fi
 
 format:
   stage: quality
@@ -127,7 +169,8 @@ e2e_login:
 build_web:
   stage: build
   script:
-    - flutter build web --release --dart-define=API_BASE_URL=$API_BASE_URL
+    - *require_firebase
+    - flutter build web --release --dart-define=API_BASE_URL=$API_BASE_URL $FIREBASE_DEFINES
   artifacts:
     paths:
       - build/web
@@ -142,7 +185,8 @@ pages:
   before_script: []
   script:
     - flutter pub get
-    - flutter build web --release --base-href "/$CI_PROJECT_NAME/" --dart-define=API_BASE_URL=$API_BASE_URL
+    - *require_firebase
+    - flutter build web --release --base-href "/$CI_PROJECT_NAME/" --dart-define=API_BASE_URL=$API_BASE_URL $FIREBASE_DEFINES
     - rm -rf public && cp -r build/web public
     # Fallback de SPA: rotas como /catalogo/1 são resolvidas pelo go_router.
     - cp public/index.html public/404.html
