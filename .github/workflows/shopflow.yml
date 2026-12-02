@@ -5,7 +5,7 @@
 #   https://flpbittencourt.github.io/flutter_projects/
 #
 # secrets → bloqueia chaves/tokens versionados (gitleaks)
-# quality → test → e2e → build → deploy (somente main)
+# quality → test → e2e → build → deploy → smoke (somente main)
 #
 # A configuração do Firebase NÃO fica no repositório: vem dos secrets
 # FIREBASE_* (Settings > Secrets and variables > Actions). Veja
@@ -240,9 +240,55 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Teste de fumaça do site publicado: tenta um login com credenciais
+  # fictícias e confere a troca de token do App Check, o cabeçalho na chamada
+  # de login, a resposta do Firebase e a mensagem na tela.
+  # Detalhes: shopflow_flutter/tool/smoke/app_check_smoke.mjs
+  smoke:
+    name: Teste de fumaça (login com App Check)
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ env.PROJECT_DIR }}/tool/smoke/package-lock.json
+      - name: Dependências (Playwright + Chromium)
+        working-directory: ${{ env.PROJECT_DIR }}/tool/smoke
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      # Logo após o deploy, a CDN do GitHub Pages pode ainda servir a versão
+      # anterior: até 3 tentativas, com 30 s entre elas.
+      - name: Login com App Check no site publicado
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          for attempt in 1 2 3; do
+            if node tool/smoke/app_check_smoke.mjs "$SITE_URL" smoke-output; then
+              exit 0
+            fi
+            echo "Tentativa $attempt falhou."
+            [ "$attempt" -lt 3 ] && sleep 30
+          done
+          echo "::error title=Teste de fumaça falhou::O login com App Check não funcionou no site publicado. Veja os prints no artefato smoke-output."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-output
+          path: ${{ env.PROJECT_DIR }}/smoke-output/
+          if-no-files-found: ignore
+          retention-days: 7

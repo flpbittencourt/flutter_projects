@@ -81,3 +81,7 @@ config/*.json
 service-account*.json
 google-services.json
 GoogleService-Info.plist
+
+# Teste de fumaça (tool/smoke): dependências e prints gerados
+node_modules/
+smoke-output/

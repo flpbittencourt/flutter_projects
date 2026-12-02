@@ -1,0 +1,12 @@
+{
+  "name": "shopflow-smoke",
+  "private": true,
+  "description": "Teste de fumaça do site publicado (login com App Check).",
+  "type": "module",
+  "scripts": {
+    "smoke": "node app_check_smoke.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.56.1"
+  }
+}

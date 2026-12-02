@@ -65,6 +65,7 @@ const _textExtensions = {
   '.md',
   '.html',
   '.js',
+  '.mjs',
   '.sh',
   '.ps1',
   '.txt',
@@ -294,6 +295,30 @@ void main() {
         ]),
       );
     }, skip: skip);
+
+    test('o teste de fumaça roda depois do deploy, no site publicado', () {
+      final text = workflow!.readAsStringSync();
+      final start = text.indexOf(RegExp(r'^  smoke:', multiLine: true));
+      expect(start, isNot(-1), reason: 'job smoke ausente no workflow');
+      final smoke = text.substring(start);
+
+      expect(smoke, contains('needs: deploy'));
+      expect(smoke, contains('needs.deploy.outputs.page_url'));
+      expect(smoke, contains('tool/smoke/app_check_smoke.mjs'));
+      expect(
+        text,
+        contains('page_url: \${{ steps.deployment.outputs.page_url }}'),
+      );
+    }, skip: skip);
+
+    test('o teste de fumaça confere a troca de token do App Check', () {
+      final script = File('tool/smoke/app_check_smoke.mjs').readAsStringSync();
+
+      // O cabeçalho X-Firebase-AppCheck vai mesmo quando a troca falha (o SDK
+      // manda um token substituto): a verificação que importa é o HTTP 200.
+      expect(script, contains('exchangeStatus === 200'));
+      expect(script, contains('INVALID_LOGIN_CREDENTIALS'));
+    });
 
     test('o deploy depende da varredura de segredos', () {
       final text = workflow!.readAsStringSync();
