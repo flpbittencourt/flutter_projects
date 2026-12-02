@@ -6,7 +6,8 @@
 //   2. o App Check troca o token do reCAPTCHA Enterprise (HTTP 200);
 //   3. a chamada de login ao Firebase leva o cabeçalho X-Firebase-AppCheck;
 //   4. o Firebase responde INVALID_LOGIN_CREDENTIALS (chave e restrições OK);
-//   5. o app mostra "E-mail ou senha incorretos.".
+//   5. o app mostra "E-mail ou senha incorretos.";
+//   6. um login SEM token do App Check é recusado (enforcement ligado).
 //
 // Uso: node tool/smoke/app_check_smoke.mjs <url> [pasta-dos-prints]
 // Sai com código 0 se tudo passar e 1 se algo falhar.
@@ -44,12 +45,14 @@ const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 let exchangeStatus = null;
 let exchangeError = '';
 let loginHadAppCheck = null;
+let loginUrl = null;
 let loginStatus = null;
 let loginError = '';
 
 page.on('request', (req) => {
   if (req.url().includes('identitytoolkit.googleapis.com') && req.method() === 'POST') {
     loginHadAppCheck = Boolean(req.headers()['x-firebase-appcheck']);
+    loginUrl = req.url(); // tem a chave na query: nunca é impresso
   }
 });
 page.on('response', async (res) => {
@@ -136,6 +139,24 @@ try {
       `HTTP ${loginStatus} ${loginError}`,
     );
     check(`o app mostra "${EXPECTED_ERROR}"`, errorShown);
+
+    // 6. A mesma chamada, mas sem o cabeçalho X-Firebase-AppCheck: com o
+    //    enforcement ligado no console, o Firebase recusa com 401.
+    let bypassStatus = null;
+    let bypassError = '';
+    if (loginUrl) {
+      const res = await page.request.post(loginUrl, {
+        headers: { Referer: `${new URL(url).origin}/` },
+        data: { email: FAKE_EMAIL, password: randomUUID(), returnSecureToken: true },
+      });
+      bypassStatus = res.status();
+      bypassError = (await res.json().catch(() => ({})))?.error?.message ?? '';
+    }
+    check(
+      'um login sem token do App Check é recusado',
+      bypassStatus === 401 && bypassError.includes('App Check'),
+      `HTTP ${bypassStatus} ${bypassError}`,
+    );
   }
 } catch (error) {
   check('execução sem erros inesperados', false, error.message.slice(0, 200));

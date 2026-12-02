@@ -72,7 +72,7 @@ clássico não é mais aceito em cadastros novos do App Check.
 - [ ] A **site key** é pública. Coloque-a em `FIREBASE_APP_CHECK_SITE_KEY`, no `config/firebase.web.json` e no secret do CI. A **secret key** não é usada pelo App Check: não a coloque em lugar nenhum.
 - [ ] *App Check → Apps → app web*: registre com **reCAPTCHA Enterprise** e a site key.
 - [ ] Inclua a `Firebase App Check API` nas restrições da chave de API (passo A).
-- [ ] Observe as métricas por alguns dias e só então ative a **aplicação obrigatória** em *Authentication*.
+- [x] Observe as métricas por alguns dias e só então ative a **aplicação obrigatória** em *Authentication* (*APIs → Authentication → ⋮ → Enforce*). Ativada em 02/12/2026. A regra levou cerca de 10 minutos para valer em todos os servidores; durante esse tempo, parte das chamadas sem token ainda era aceita. Para desfazer: *⋮ → Unenforce*.
 
 ### F. Custos e alertas
 
@@ -167,7 +167,7 @@ Rodam com `bash tool/test_all.sh` (ou `.	ool	est_all.ps1`) e no job `test` do CI
 | `test/app/bootstrap_test.dart` (mocktail) | Com config completa, o Firebase é inicializado uma vez antes do app. Sem config, nada de tela branca: aparece o motivo, e o Firebase e o app não são iniciados. Se o Firebase falhar, aparece uma tela de erro, e a chave não vai para a tela nem para os logs. |
 | `test/app/pages/config_error_app_test.dart` | Tela de erro legível, copiável e sem overflow em telas estreitas. |
 | `test/security/secrets_policy_test.dart` | Nenhuma chave, token ou chave privada nos arquivos versionados. Também confere o `.gitignore`, o modelo de config, o E2E com valores fictícios, o `launch.json` na porta 5000, a regra de site **sem caminho** no checklist e os secrets no CI. |
-| `tool/smoke/app_check_smoke.mjs` (job `smoke` do CI, depois do deploy) | No site publicado, tenta um login com credenciais fictícias e confere a troca de token do App Check (HTTP 200), o cabeçalho na chamada de login, a resposta `INVALID_LOGIN_CREDENTIALS` e a mensagem na tela. O cabeçalho `X-Firebase-AppCheck` vai **mesmo quando a troca falha**, porque o SDK manda um token substituto: por isso o teste confere o HTTP 200 da troca. Para rodar localmente: `cd tool/smoke && npm ci && npx playwright install chromium && node app_check_smoke.mjs <url>`. |
+| `tool/smoke/app_check_smoke.mjs` (job `smoke` do CI, depois do deploy) | No site publicado, tenta um login com credenciais fictícias e confere a troca de token do App Check (HTTP 200), o cabeçalho na chamada de login, a resposta `INVALID_LOGIN_CREDENTIALS`, a mensagem na tela e, por fim, que o mesmo login **sem** o token é recusado com 401 (prova de que a aplicação obrigatória está ligada). O cabeçalho `X-Firebase-AppCheck` vai **mesmo quando a troca falha**, porque o SDK manda um token substituto: por isso o teste confere o HTTP 200 da troca. Para rodar localmente: `cd tool/smoke && npm ci && npx playwright install chromium && node app_check_smoke.mjs <url>`. |
 | `tool/test_pre_commit.sh` | O hook bloqueia chaves, tokens, chaves privadas, `config/*.json`, `.env` e keystores, e permite os modelos e a remoção de chaves antigas. |
 
 ## 7. Se uma chave vazar

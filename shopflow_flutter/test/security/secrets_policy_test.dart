@@ -318,6 +318,8 @@ void main() {
       // manda um token substituto): a verificação que importa é o HTTP 200.
       expect(script, contains('exchangeStatus === 200'));
       expect(script, contains('INVALID_LOGIN_CREDENTIALS'));
+      // Enforcement: sem o cabeçalho, o login tem de ser recusado.
+      expect(script, contains('bypassStatus === 401'));
     });
 
     test('o deploy depende da varredura de segredos', () {
