@@ -26,6 +26,7 @@ do site.
 - [ ] Em **Restrições de API**, escolha *Restringir chave* e marque só:
   - `Identity Toolkit API`
   - `Token Service API`
+  - `Firebase App Check API` (troca do token do App Check; sem ela, a troca falha com `API_KEY_SERVICE_BLOCKED`)
 
   Ao adotar outro serviço do Firebase, libere só a API dele (Firestore → `Cloud Firestore API`; Analytics → `Firebase Installations API`).
 - [ ] Salve. As restrições levam até 5 minutos para valer.
@@ -62,8 +63,15 @@ do site.
 
 ### E. App Check (bloqueia chamadas de fora do app)
 
-- [ ] *App Check → Apps → app web*: registre com **reCAPTCHA Enterprise**.
-- [ ] Integre o pacote `firebase_app_check` no app. A site key do reCAPTCHA também entra por `--dart-define`.
+Usa o reCAPTCHA Enterprise, que agora se chama **Google Cloud Fraud Defense**, no
+nível **Essentials**. Ele é gratuito até 10 mil avaliações por mês, e sem conta de
+faturamento as requisições acima disso falham, sem gerar cobrança. O reCAPTCHA v3
+clássico não é mais aceito em cadastros novos do App Check.
+
+- [ ] No Google Cloud, em *Security → reCAPTCHA*, crie uma chave do tipo **Website**, com integração por **pontuação**, para os domínios `flpbittencourt.github.io` e `localhost`. Não ative recursos pagos.
+- [ ] A **site key** é pública. Coloque-a em `FIREBASE_APP_CHECK_SITE_KEY`, no `config/firebase.web.json` e no secret do CI. A **secret key** não é usada pelo App Check: não a coloque em lugar nenhum.
+- [ ] *App Check → Apps → app web*: registre com **reCAPTCHA Enterprise** e a site key.
+- [ ] Inclua a `Firebase App Check API` nas restrições da chave de API (passo A).
 - [ ] Observe as métricas por alguns dias e só então ative a **aplicação obrigatória** em *Authentication*.
 
 ### F. Custos e alertas

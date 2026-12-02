@@ -14,6 +14,7 @@ class FirebaseWebConfig {
     this.authDomain = '',
     this.storageBucket = '',
     this.measurementId = '',
+    this.appCheckSiteKey = '',
   });
 
   /// Lê os valores das variáveis de compilação (`--dart-define`).
@@ -24,7 +25,8 @@ class FirebaseWebConfig {
       projectId = const String.fromEnvironment(projectIdName),
       authDomain = const String.fromEnvironment(authDomainName),
       storageBucket = const String.fromEnvironment(storageBucketName),
-      measurementId = const String.fromEnvironment(measurementIdName);
+      measurementId = const String.fromEnvironment(measurementIdName),
+      appCheckSiteKey = const String.fromEnvironment(appCheckSiteKeyName);
 
   static const apiKeyName = 'FIREBASE_API_KEY';
   static const appIdName = 'FIREBASE_APP_ID';
@@ -33,6 +35,11 @@ class FirebaseWebConfig {
   static const authDomainName = 'FIREBASE_AUTH_DOMAIN';
   static const storageBucketName = 'FIREBASE_STORAGE_BUCKET';
   static const measurementIdName = 'FIREBASE_MEASUREMENT_ID';
+
+  /// Site key do reCAPTCHA Enterprise (Google Cloud Fraud Defense) usada pelo
+  /// App Check. É pública por natureza (vai no JavaScript do site); a secret
+  /// key do reCAPTCHA NUNCA entra no app.
+  static const appCheckSiteKeyName = 'FIREBASE_APP_CHECK_SITE_KEY';
 
   /// Sem estes valores o Firebase não inicializa.
   static const requiredKeys = [
@@ -48,6 +55,7 @@ class FirebaseWebConfig {
     authDomainName,
     storageBucketName,
     measurementIdName,
+    appCheckSiteKeyName,
   ];
 
   final String apiKey;
@@ -57,6 +65,11 @@ class FirebaseWebConfig {
   final String authDomain;
   final String storageBucket;
   final String measurementId;
+
+  /// Vazia: o App Check fica desativado (ex.: emulador, modo estudo).
+  final String appCheckSiteKey;
+
+  bool get hasAppCheck => appCheckSiteKey.trim().isNotEmpty;
 
   /// Variáveis obrigatórias que estão vazias, na ordem de [requiredKeys].
   List<String> get missingKeys => [
@@ -93,6 +106,7 @@ class FirebaseWebConfig {
   String toString() =>
       'FirebaseWebConfig(projectId: $projectId, '
       'apiKey: ${apiKey.isEmpty ? '<vazia>' : '<oculta>'}, '
+      'appCheck: ${hasAppCheck ? 'ativo' : 'inativo'}, '
       'missing: $missingKeys)';
 }
 

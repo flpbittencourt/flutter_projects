@@ -180,8 +180,9 @@ void main() {
         'FIREBASE_AUTH_DOMAIN',
         'FIREBASE_STORAGE_BUCKET',
         'FIREBASE_MEASUREMENT_ID',
+        'FIREBASE_APP_CHECK_SITE_KEY',
       });
-      expect(FirebaseWebConfig.allKeys, hasLength(7));
+      expect(FirebaseWebConfig.allKeys, hasLength(8));
     });
   });
 
@@ -199,6 +200,39 @@ void main() {
       expect(
         () => DefaultFirebaseOptions.web,
         throwsA(isA<MissingFirebaseConfigException>()),
+      );
+    });
+  });
+
+  group('App Check', () {
+    test('ativo só com a site key preenchida', () {
+      expect(const FirebaseWebConfig().hasAppCheck, isFalse);
+      expect(
+        const FirebaseWebConfig(appCheckSiteKey: '   ').hasAppCheck,
+        isFalse,
+      );
+      expect(
+        const FirebaseWebConfig(appCheckSiteKey: 'site-key').hasAppCheck,
+        isTrue,
+      );
+    });
+
+    test('é opcional: não impede a inicialização do Firebase', () {
+      expect(
+        FirebaseWebConfig.requiredKeys,
+        isNot(contains(FirebaseWebConfig.appCheckSiteKeyName)),
+      );
+      expect(complete.toOptions, returnsNormally);
+    });
+
+    test('toString informa o estado sem mostrar valores', () {
+      const config = FirebaseWebConfig(appCheckSiteKey: 'site-key-ficticia');
+
+      expect(config.toString(), contains('appCheck: ativo'));
+      expect(config.toString(), isNot(contains('site-key-ficticia')));
+      expect(
+        const FirebaseWebConfig().toString(),
+        contains('appCheck: inativo'),
       );
     });
   });

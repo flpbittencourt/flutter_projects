@@ -18,6 +18,7 @@ fi
 fake_google="AI""za""SyD""x7Kq2LmN9pR4tV8wZ1bC6fH3jQ5sU0yE"
 fake_github="gh""p_""$(printf 'a1B2c3D4e5%.0s' 1 2 3 4)"
 fake_private="-----BEGIN ""RSA PRIVATE"" KEY-----"
+fake_recaptcha="6""L""cFAKE""$(printf 'k3yT0nly4T3st%.0s' 1 2)""abcdefg"
 if [[ ${#fake_google} -ne 39 ]]; then
   echo "Valor de teste mal formado (${#fake_google} caracteres)." >&2
   exit 1
@@ -80,6 +81,11 @@ dir="$(new_repo)"
 printf '%s\nabc\n' "$fake_private" > "$dir/id_rsa.txt"
 git -C "$dir" add id_rsa.txt
 expect "bloqueia chave privada" 1 "$dir"
+
+dir="$(new_repo)"
+echo "const recaptcha = '$fake_recaptcha';" > "$dir/app_check.dart"
+git -C "$dir" add app_check.dart
+expect "bloqueia chave do reCAPTCHA (site ou secret)" 1 "$dir"
 
 dir="$(new_repo)"
 mkdir -p "$dir/config"

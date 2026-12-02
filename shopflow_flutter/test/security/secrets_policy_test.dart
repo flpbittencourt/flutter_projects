@@ -29,6 +29,12 @@ final _secretPatterns = <String, RegExp>{
     r'[A-Z ]*'
     'PRIVATE KEY-----',
   ),
+  // Site key e secret key do reCAPTCHA têm o mesmo formato: nenhuma das duas
+  // é versionada (a site key entra por --dart-define).
+  'chave do reCAPTCHA': RegExp(
+    '6'
+    r'L[0-9A-Za-z_\-]{38}',
+  ),
 };
 
 const _scannedDirs = [
@@ -235,6 +241,18 @@ void main() {
       expect(doc, isNot(contains('github.io/flutter_projects/*')));
     });
 
+    test('libera na chave todas as APIs que o app chama', () {
+      // Sem a App Check API, a troca de token falha com
+      // API_KEY_SERVICE_BLOCKED (encontrado no teste com o navegador).
+      for (final api in [
+        'Identity Toolkit API',
+        'Token Service API',
+        'Firebase App Check API',
+      ]) {
+        expect(doc, contains('`$api`'), reason: api);
+      }
+    });
+
     test('libera o localhost na mesma porta do launch.json', () {
       expect(doc, contains('`http://localhost:5000/*`'));
     });
@@ -260,6 +278,21 @@ void main() {
         contains('--dart-define-from-file=config/firebase.web.json'),
       );
       expect(text, contains('rm -f config/firebase.web.json'));
+    }, skip: skip);
+
+    test('o build de produção exige a site key do App Check', () {
+      final text = workflow!.readAsStringSync();
+      final requiredLoop = RegExp(r'for name in ([A-Z_ ]+); do')
+          .firstMatch(text);
+
+      expect(requiredLoop, isNotNull);
+      expect(
+        requiredLoop!.group(1)!.split(' '),
+        containsAll([
+          ...FirebaseWebConfig.requiredKeys,
+          FirebaseWebConfig.appCheckSiteKeyName,
+        ]),
+      );
     }, skip: skip);
 
     test('o deploy depende da varredura de segredos', () {

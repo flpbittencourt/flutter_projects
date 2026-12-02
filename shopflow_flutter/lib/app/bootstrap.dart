@@ -1,4 +1,5 @@
 import 'package:feature_auth/feature_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -33,6 +34,23 @@ class DefaultFirebaseInitializer implements FirebaseInitializer {
       Firebase.initializeApp(options: options);
 }
 
+/// Ativa o App Check, que prova ao Firebase que as chamadas vêm do app real.
+///
+/// Abstração para que o [bootstrap] seja testado sem o Firebase real.
+abstract interface class AppCheckActivator {
+  Future<void> activate({required String siteKey});
+}
+
+/// Implementação real: reCAPTCHA Enterprise (Google Cloud Fraud Defense),
+/// nível Essentials (gratuito até 10 mil avaliações por mês).
+class DefaultAppCheckActivator implements AppCheckActivator {
+  const DefaultAppCheckActivator();
+
+  @override
+  Future<void> activate({required String siteKey}) => FirebaseAppCheck.instance
+      .activate(providerWeb: ReCaptchaEnterpriseProvider(siteKey));
+}
+
 /// Inicialização do app: configura a plataforma, o Firebase, a DI e as rotas.
 ///
 /// Os parâmetros existem para os testes; em produção ficam os padrões.
@@ -41,6 +59,7 @@ class DefaultFirebaseInitializer implements FirebaseInitializer {
 Future<void> bootstrap({
   FirebaseWebConfig config = const FirebaseWebConfig.fromEnvironment(),
   FirebaseInitializer firebase = const DefaultFirebaseInitializer(),
+  AppCheckActivator appCheck = const DefaultAppCheckActivator(),
   Widget Function() appBuilder = createApp,
   void Function(Widget app) run = runApp,
   void Function(String message) log = _log,
@@ -64,6 +83,22 @@ Future<void> bootstrap({
     log('Falha ao inicializar o Firebase (${error.runtimeType}).');
     run(const ConfigErrorApp.firebaseUnavailable());
     return;
+  }
+
+  // Antes de montar o app: as chamadas do login já saem com o token.
+  // Uma falha aqui não derruba o app (enquanto a aplicação obrigatória não
+  // estiver ativa no console, o Firebase aceita chamadas sem token).
+  if (config.hasAppCheck) {
+    try {
+      await appCheck.activate(siteKey: config.appCheckSiteKey.trim());
+    } catch (error) {
+      log('Falha ao ativar o App Check (${error.runtimeType}).');
+    }
+  } else {
+    log(
+      'App Check desativado: ${FirebaseWebConfig.appCheckSiteKeyName} '
+      'não definida.',
+    );
   }
 
   // URLs limpas na web (`/catalogo` em vez de `/#/catalogo`).

@@ -47,6 +47,7 @@ patterns=(
   'sk-(ant-|proj-)?[0-9A-Za-z_-]{20,}'          # Anthropic / OpenAI key
   'sk_live_[0-9A-Za-z]{20,}'                    # Stripe live key
   '-----BEGIN [A-Z ]*PRIVATE KEY-----'          # chave privada
+  '6L[0-9A-Za-z_-]{38}'                        # chave do reCAPTCHA (site ou secret)
   '"type": *"service_account"'                  # conta de serviço do Google
 )
 added=$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+[^+]' || true)

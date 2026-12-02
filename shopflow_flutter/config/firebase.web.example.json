@@ -5,5 +5,6 @@
   "FIREBASE_PROJECT_ID": "seu-projeto",
   "FIREBASE_AUTH_DOMAIN": "seu-projeto.firebaseapp.com",
   "FIREBASE_STORAGE_BUCKET": "seu-projeto.firebasestorage.app",
-  "FIREBASE_MEASUREMENT_ID": ""
+  "FIREBASE_MEASUREMENT_ID": "",
+  "FIREBASE_APP_CHECK_SITE_KEY": "site-key-do-recaptcha-enterprise"
 }
