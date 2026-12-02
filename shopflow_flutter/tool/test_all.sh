@@ -15,6 +15,9 @@ for dir in "$ROOT" "$ROOT"/packages/* "$ROOT"/features/*; do
   (cd "$dir" && flutter test $COVERAGE_FLAG) || status=1
 done
 
+# Hook de pre-commit (bloqueio de segredos), em repositórios temporários.
+bash "$ROOT/tool/test_pre_commit.sh" || status=1
+
 if [[ -n "$COVERAGE_FLAG" ]]; then
   # Soma linhas encontradas (LF) e cobertas (LH) de todos os lcov.info.
   find "$ROOT" -path '*/coverage/lcov.info' -not -path '*/.dart_tool/*' \

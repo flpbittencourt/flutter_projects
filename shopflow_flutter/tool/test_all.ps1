@@ -17,4 +17,15 @@ foreach ($dir in $dirs) {
   Pop-Location
 }
 
+# Hook de pre-commit (bloqueio de segredos). Usa o bash do Git for Windows
+# (o bash.exe do System32 e o do WSL, que nao enxerga este ambiente).
+$git = Get-Command git -ErrorAction SilentlyContinue
+$gitBash = if ($git) { Join-Path (Split-Path (Split-Path $git.Source)) 'bin\bash.exe' }
+if ($gitBash -and (Test-Path $gitBash)) {
+  & $gitBash "$root/tool/test_pre_commit.sh"
+  if ($LASTEXITCODE -ne 0) { $failed = $true }
+} else {
+  Write-Warning 'Git Bash nao encontrado: testes do hook de pre-commit pulados.'
+}
+
 if ($failed) { exit 1 }

@@ -149,7 +149,19 @@ o app chama esse backend.
 usuário descartável do emulador (`patrol_test/e2e.emulator.env.json`). Nenhum
 desses arquivos pode receber credenciais reais.
 
-## 6. Se uma chave vazar
+## 6. Testes que protegem esta política
+
+Rodam com `bash tool/test_all.sh` (ou `.	ool	est_all.ps1`) e no job `test` do CI.
+
+| Arquivo | O que garante |
+|---|---|
+| `test/app/config/firebase_web_config_test.dart` | Conversão para `FirebaseOptions`, ausência de cada valor obrigatório, valores com espaços e o `toString` sem a chave. |
+| `test/app/bootstrap_test.dart` (mocktail) | Com config completa, o Firebase é inicializado uma vez antes do app. Sem config, nada de tela branca: aparece o motivo, e o Firebase e o app não são iniciados. Se o Firebase falhar, aparece uma tela de erro, e a chave não vai para a tela nem para os logs. |
+| `test/app/pages/config_error_app_test.dart` | Tela de erro legível, copiável e sem overflow em telas estreitas. |
+| `test/security/secrets_policy_test.dart` | Nenhuma chave, token ou chave privada nos arquivos versionados. Também confere o `.gitignore`, o modelo de config, o E2E com valores fictícios, o `launch.json` na porta 5000, a regra de site **sem caminho** no checklist e os secrets no CI. |
+| `tool/test_pre_commit.sh` | O hook bloqueia chaves, tokens, chaves privadas, `config/*.json`, `.env` e keystores, e permite os modelos e a remoção de chaves antigas. |
+
+## 7. Se uma chave vazar
 
 1. **Revogue ou troque a chave na hora**, no console do provedor. Apagar o commit não basta.
 2. Atualize o arquivo local e os secrets do CI. Publique e confira.
