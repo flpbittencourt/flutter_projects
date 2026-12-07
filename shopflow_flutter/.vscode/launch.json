@@ -2,7 +2,8 @@
   // Configurações de execução do ShopFlow no VS Code (F5 ou "Run and Debug").
   // Não contém chaves: só aponta para config/firebase.web.json, que é local e
   // ignorado pelo git (veja docs/seguranca/chaves-de-api.md).
-  // A porta 5000 é a liberada nas restrições da chave de API (localhost:5000).
+  // A porta 5050 é a liberada nas restrições da chave de API (localhost:5050),
+  // a mesma do web_dev_config.yaml.
   "version": "0.2.0",
   "configurations": [
     {
@@ -13,7 +14,7 @@
       "deviceId": "chrome",
       "args": [
         "--web-port",
-        "5000",
+        "5050",
         "--dart-define-from-file=config/firebase.web.json"
       ]
     },
@@ -26,7 +27,7 @@
       "flutterMode": "release",
       "args": [
         "--web-port",
-        "5000",
+        "5050",
         "--dart-define-from-file=config/firebase.web.json"
       ]
     }

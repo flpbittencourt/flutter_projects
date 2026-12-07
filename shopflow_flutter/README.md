@@ -92,7 +92,7 @@ As features não dependem umas das outras. O shell é o único que conhece todas
 | Ação | Comando |
 |---|---|
 | Instalar dependências | `flutter pub get` |
-| Rodar no navegador | `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/firebase.web.json` |
+| Rodar no navegador | `flutter run -d chrome --dart-define-from-file=config/firebase.web.json` (porta 5050, fixa no `web_dev_config.yaml`) |
 | Trocar a API | acrescente `--dart-define=API_BASE_URL=https://...` ao comando acima |
 | Analisar | `flutter analyze` |
 | Formatar | `dart format .` |

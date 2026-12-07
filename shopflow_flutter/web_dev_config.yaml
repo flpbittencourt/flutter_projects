@@ -1,0 +1,7 @@
+# Servidor de desenvolvimento web do Flutter (`flutter run -d chrome`).
+# Porta fixa: é a única liberada nas restrições da chave de API do Firebase
+# (http://localhost:5050/*, veja docs/seguranca/chaves-de-api.md). Em outra
+# porta o app abre, mas o Google recusa o login com 403.
+# Não é a 5000 porque outros programas costumam ocupá-la no Windows.
+server:
+  port: 5050

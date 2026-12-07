@@ -22,7 +22,7 @@ do site.
 - [ ] Em **Restrições de aplicativo**, escolha *Sites (referenciadores HTTP)* e adicione só estes endereços:
   - `https://flpbittencourt.github.io/*` (site publicado; **sem o caminho**: em chamadas para outros domínios o navegador envia só a origem, sem `/flutter_projects/`, e uma regra com caminho bloqueia o login)
   - `https://shopflow-f6589.firebaseapp.com/*` (tela do login com Google, que usa a chave)
-  - `http://localhost:5000/*` (desenvolvimento; rode com `--web-port 5000`)
+  - `http://localhost:5050/*` (desenvolvimento; a porta fica fixa no `web_dev_config.yaml`)
 - [ ] Em **Restrições de API**, escolha *Restringir chave* e marque só:
   - `Identity Toolkit API`
   - `Token Service API`
@@ -48,7 +48,7 @@ do site.
 
 - [ ] **GitLab (se espelhar):** crie as mesmas variáveis em *Settings → CI/CD → Variables*, marcando *Masked* e *Protected*.
 - [ ] Publique (push na `main`) e teste no site o login por e-mail e por Google.
-- [ ] Teste localmente: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/firebase.web.json`.
+- [ ] Teste localmente: `flutter run -d chrome --dart-define-from-file=config/firebase.web.json`.
 
 ### C. Revogar a chave exposta
 
@@ -166,7 +166,7 @@ Rodam com `bash tool/test_all.sh` (ou `.	ool	est_all.ps1`) e no job `test` do CI
 | `test/app/config/firebase_web_config_test.dart` | Conversão para `FirebaseOptions`, ausência de cada valor obrigatório, valores com espaços e o `toString` sem a chave. |
 | `test/app/bootstrap_test.dart` (mocktail) | Com config completa, o Firebase é inicializado uma vez antes do app. Sem config, nada de tela branca: aparece o motivo, e o Firebase e o app não são iniciados. Se o Firebase falhar, aparece uma tela de erro, e a chave não vai para a tela nem para os logs. |
 | `test/app/pages/config_error_app_test.dart` | Tela de erro legível, copiável e sem overflow em telas estreitas. |
-| `test/security/secrets_policy_test.dart` | Nenhuma chave, token ou chave privada nos arquivos versionados. Também confere o `.gitignore`, o modelo de config, o E2E com valores fictícios, o `launch.json` na porta 5000, a regra de site **sem caminho** no checklist e os secrets no CI. |
+| `test/security/secrets_policy_test.dart` | Nenhuma chave, token ou chave privada nos arquivos versionados. Também confere o `.gitignore`, o modelo de config, o E2E com valores fictícios, o `launch.json` e o `web_dev_config.yaml` na porta liberada, a regra de site **sem caminho** no checklist e os secrets no CI. |
 | `tool/smoke/app_check_smoke.mjs` (job `smoke` do CI, depois do deploy) | No site publicado, tenta um login com credenciais fictícias e confere a troca de token do App Check (HTTP 200), o cabeçalho na chamada de login, a resposta `INVALID_LOGIN_CREDENTIALS`, a mensagem na tela e, por fim, que o mesmo login **sem** o token é recusado com 401 (prova de que a aplicação obrigatória está ligada). O cabeçalho `X-Firebase-AppCheck` vai **mesmo quando a troca falha**, porque o SDK manda um token substituto: por isso o teste confere o HTTP 200 da troca. Para rodar localmente: `cd tool/smoke && npm ci && npx playwright install chromium && node app_check_smoke.mjs <url>`. |
 | `tool/test_pre_commit.sh` | O hook bloqueia chaves, tokens, chaves privadas, `config/*.json`, `.env` e keystores, e permite os modelos e a remoção de chaves antigas. |
 

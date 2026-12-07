@@ -128,6 +128,14 @@ Map<String, dynamic> _readJson(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
 /// JSON com comentários de linha (formato do .vscode/launch.json).
+/// Porta do servidor de desenvolvimento em `web_dev_config.yaml`.
+String _devServerPort() {
+  final yaml = File('web_dev_config.yaml').readAsStringSync();
+  final match = RegExp(r'^\s+port:\s*(\d+)', multiLine: true).firstMatch(yaml);
+  expect(match, isNotNull, reason: 'web_dev_config.yaml sem server.port');
+  return match!.group(1)!;
+}
+
 Map<String, dynamic> _readJsonc(String path) {
   final lines = File(path)
       .readAsLinesSync()
@@ -211,8 +219,12 @@ void main() {
   });
 
   group('execução local (VS Code)', () {
-    test('todas as configurações usam o arquivo local e a porta 5000 '
-        '(a liberada na chave)', () {
+    test('o flutter run usa a porta liberada na chave', () {
+      expect(_devServerPort(), '5050');
+    });
+
+    test('todas as configurações usam o arquivo local e a mesma porta do '
+        'web_dev_config.yaml (a liberada na chave)', () {
       final launch = _readJsonc('.vscode/launch.json');
       final configurations = (launch['configurations'] as List)
           .cast<Map<String, dynamic>>();
@@ -227,7 +239,11 @@ void main() {
         );
         final port = args.indexOf('--web-port');
         expect(port, isNot(-1), reason: config['name'] as String);
-        expect(args[port + 1], '5000', reason: config['name'] as String);
+        expect(
+          args[port + 1],
+          _devServerPort(),
+          reason: config['name'] as String,
+        );
       }
     });
   });
@@ -254,8 +270,8 @@ void main() {
       }
     });
 
-    test('libera o localhost na mesma porta do launch.json', () {
-      expect(doc, contains('`http://localhost:5000/*`'));
+    test('libera o localhost na mesma porta do web_dev_config.yaml', () {
+      expect(doc, contains('`http://localhost:${_devServerPort()}/*`'));
     });
   });
 
