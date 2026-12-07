@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -201,6 +203,97 @@ void main() {
     });
   });
 
+  group(
+    'bootstrap com o Firebase sem responder (tela branca no navegador)',
+    () {
+      // Cenário real: o SDK JS do Firebase (www.gstatic.com) é bloqueado por um
+      // bloqueador de anúncios ou pela rede, e o initializeApp nunca termina.
+      testWidgets('após o tempo limite mostra a tela de serviço indisponível e '
+          'não monta o app', (tester) async {
+        when(() => firebase.initialize(any()))
+            .thenAnswer((_) => Completer<void>().future);
+
+        final done = runBootstrap(completeConfig);
+        await tester.pump(firebaseInitTimeout - const Duration(seconds: 1));
+        expect(launched, isNull, reason: 'ainda dentro do tempo limite');
+
+        await tester.pump(const Duration(seconds: 2));
+        await done;
+        await tester.pumpWidget(launched!);
+
+        expect(appBuilds, 0);
+        expect(
+          find.text('Não foi possível conectar ao serviço de login.'),
+          findsOneWidget,
+        );
+        expect(logs.join('\n'), contains('TimeoutException'));
+        verifyNever(() => appCheck.activate(siteKey: any(named: 'siteKey')));
+      });
+
+      testWidgets('o tempo limite pode ser ajustado', (tester) async {
+        when(() => firebase.initialize(any()))
+            .thenAnswer((_) => Completer<void>().future);
+
+        final done = bootstrap(
+          config: completeConfig,
+          firebase: firebase,
+          appCheck: appCheck,
+          appBuilder: () => const SizedBox(),
+          run: (app) => launched = app,
+          log: logs.add,
+          firebaseTimeout: const Duration(seconds: 1),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await done;
+
+        expect(launched, isA<ConfigErrorApp>());
+      });
+    },
+  );
+
+  group('tela de carregamento do index.html', () {
+    Future<int> hideCallsAfterFirstFrame(
+      WidgetTester tester,
+      FirebaseWebConfig config,
+    ) async {
+      var hides = 0;
+      final done = bootstrap(
+        config: config,
+        firebase: firebase,
+        appCheck: appCheck,
+        appBuilder: () => const MaterialApp(home: Text('app pronto')),
+        run: (app) => launched = app,
+        log: logs.add,
+        hideLoading: () => hides++,
+        firebaseTimeout: const Duration(seconds: 1),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await done;
+      expect(hides, 0, reason: 'só sai depois do primeiro frame');
+      await tester.pumpWidget(launched!);
+      return hides;
+    }
+
+    testWidgets('sai depois do primeiro frame do app', (tester) async {
+      when(() => firebase.initialize(any())).thenAnswer((_) async {});
+      expect(await hideCallsAfterFirstFrame(tester, completeConfig), 1);
+    });
+
+    testWidgets('sai também na tela de configuração ausente', (tester) async {
+      expect(
+        await hideCallsAfterFirstFrame(tester, const FirebaseWebConfig()),
+        1,
+      );
+    });
+
+    testWidgets('sai também quando o Firebase não responde', (tester) async {
+      when(() => firebase.initialize(any()))
+          .thenAnswer((_) => Completer<void>().future);
+      expect(await hideCallsAfterFirstFrame(tester, completeConfig), 1);
+      expect(find.byType(ConfigErrorApp), findsOneWidget);
+    });
+  });
+
   group('App Check', () {
     // Site key fictícia: no app real ela é pública, mas os testes não usam
     // nenhum valor real.
@@ -284,6 +377,25 @@ void main() {
       await runBootstrap(withAppCheck);
 
       expect(appBuilds, 1);
+    });
+
+    testWidgets('App Check sem responder (reCAPTCHA bloqueado): após o '
+        'tempo limite o app abre sem o token', (tester) async {
+      when(() => firebase.initialize(any())).thenAnswer((_) async {});
+      when(() => appCheck.activate(siteKey: any(named: 'siteKey')))
+          .thenAnswer((_) => Completer<void>().future);
+
+      final done = runBootstrap(withAppCheck);
+      await tester.pump(appCheckActivateTimeout - const Duration(seconds: 1));
+      expect(appBuilds, 0, reason: 'ainda dentro do tempo limite');
+
+      await tester.pump(const Duration(seconds: 2));
+      await done;
+      await tester.pumpWidget(launched!);
+
+      expect(appBuilds, 1);
+      expect(find.text('app pronto'), findsOneWidget);
+      expect(logs.join('\n'), contains('Falha ao ativar o App Check'));
     });
 
     testWidgets('se o Firebase falhar, nem tenta ativar o App Check', (

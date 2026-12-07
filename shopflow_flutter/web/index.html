@@ -46,8 +46,65 @@
 
   <title>ShopFlow</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Tela de carregamento: aparece enquanto o Flutter baixa o app e o
+       motor gráfico (alguns MB no primeiro acesso) e some no primeiro frame.
+       Sem ela, a página fica em branco e parece travada. -->
+  <style>
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      background: #F5F5FF;
+      color: #3F3D56;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      text-align: center;
+    }
+    #loading .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #D9D7FB;
+      border-top-color: #4F46E5;
+      border-radius: 50%;
+      animation: loading-spin 0.9s linear infinite;
+    }
+    #loading .hint { display: none; max-width: 420px; font-size: 13px; color: #6B6987; }
+    #loading.slow .hint { display: block; }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading .spinner { animation-duration: 3s; }
+    }
+  </style>
 </head>
 <body>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div>Carregando o ShopFlow…</div>
+    <div class="hint">
+      Está demorando mais que o normal. Confira sua conexão e, se usar um
+      bloqueador de anúncios, libere este site (o app precisa de scripts do
+      Google para o login).
+    </div>
+  </div>
+  <script>
+    (function () {
+      var loading = document.getElementById('loading');
+      // Chamada pelo app (lib/app/web/loading_screen_web.dart) após o primeiro
+      // frame do app ou da tela de erro.
+      window.shopflowHideLoading = function () { loading.remove(); };
+      // Reserva: evento do motor do Flutter no primeiro frame.
+      window.addEventListener('flutter-first-frame', window.shopflowHideLoading,
+        { once: true });
+      // Depois de 20 s ainda sem frame: mostra a dica de diagnóstico.
+      setTimeout(function () { loading.classList.add('slow'); }, 20000);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -17,6 +17,7 @@ import 'router/app_router.dart';
 import 'session/session_cubit.dart';
 import 'theme/theme_config.dart';
 import 'theme/theme_cubit.dart';
+import 'web/loading_screen.dart';
 
 /// Inicializa o Firebase com as [FirebaseOptions] do app.
 ///
@@ -51,11 +52,24 @@ class DefaultAppCheckActivator implements AppCheckActivator {
       .activate(providerWeb: ReCaptchaEnterpriseProvider(siteKey));
 }
 
+/// Tempo máximo para o Firebase inicializar.
+///
+/// Na web, o `Firebase.initializeApp` baixa o SDK JS de `www.gstatic.com`. Se
+/// o download for bloqueado (bloqueador de anúncios, antivírus, rede
+/// corporativa), o `Future` nunca termina: sem limite, o app ficaria numa
+/// página em branco para sempre, sem chegar ao `catch`.
+const firebaseInitTimeout = Duration(seconds: 15);
+
+/// Tempo máximo para ativar o App Check (o reCAPTCHA também vem do Google e
+/// pode ser bloqueado). Ao estourar, o app segue sem o token.
+const appCheckActivateTimeout = Duration(seconds: 10);
+
 /// Inicialização do app: configura a plataforma, o Firebase, a DI e as rotas.
 ///
 /// Os parâmetros existem para os testes; em produção ficam os padrões.
-/// Se a configuração faltar ou o Firebase falhar, exibe [ConfigErrorApp]
-/// (nunca uma página em branco) e não monta o app.
+/// Se a configuração faltar, ou se o Firebase falhar ou não responder dentro
+/// de [firebaseTimeout], exibe [ConfigErrorApp] (nunca uma página em branco)
+/// e não monta o app.
 Future<void> bootstrap({
   FirebaseWebConfig config = const FirebaseWebConfig.fromEnvironment(),
   FirebaseInitializer firebase = const DefaultFirebaseInitializer(),
@@ -63,25 +77,37 @@ Future<void> bootstrap({
   Widget Function() appBuilder = createApp,
   void Function(Widget app) run = runApp,
   void Function(String message) log = _log,
+  void Function() hideLoading = hideLoadingScreen,
+  Duration firebaseTimeout = firebaseInitTimeout,
+  Duration appCheckTimeout = appCheckActivateTimeout,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Monta o app (ou a tela de erro) e, depois do primeiro frame, tira a tela
+  // de carregamento do index.html. O evento `flutter-first-frame` do motor
+  // não dispara em todos os caminhos: sem isto, a tela de erro ficaria
+  // escondida atrás do "Carregando…".
+  void show(Widget app) {
+    run(app);
+    WidgetsBinding.instance.addPostFrameCallback((_) => hideLoading());
+  }
 
   final FirebaseOptions options;
   try {
     options = config.toOptions();
   } on MissingFirebaseConfigException catch (error) {
-    run(ConfigErrorApp.missingConfig(message: error.message));
+    show(ConfigErrorApp.missingConfig(message: error.message));
     return;
   }
 
   // Precisa terminar antes de qualquer uso do Firebase (ex.: FirebaseAuth
   // registrado na DI pelo microfrontend de autenticação).
   try {
-    await firebase.initialize(options);
+    await firebase.initialize(options).timeout(firebaseTimeout);
   } catch (error) {
     // Só o tipo do erro: a mensagem pode trazer detalhes da configuração.
     log('Falha ao inicializar o Firebase (${error.runtimeType}).');
-    run(const ConfigErrorApp.firebaseUnavailable());
+    show(const ConfigErrorApp.firebaseUnavailable());
     return;
   }
 
@@ -90,7 +116,9 @@ Future<void> bootstrap({
   // estiver ativa no console, o Firebase aceita chamadas sem token).
   if (config.hasAppCheck) {
     try {
-      await appCheck.activate(siteKey: config.appCheckSiteKey.trim());
+      await appCheck
+          .activate(siteKey: config.appCheckSiteKey.trim())
+          .timeout(appCheckTimeout);
     } catch (error) {
       log('Falha ao ativar o App Check (${error.runtimeType}).');
     }
@@ -104,7 +132,7 @@ Future<void> bootstrap({
   // URLs limpas na web (`/catalogo` em vez de `/#/catalogo`).
   usePathUrlStrategy();
   Bloc.observer = const AppBlocObserver();
-  run(appBuilder());
+  show(appBuilder());
 }
 
 void _log(String message) => debugPrint(message);
