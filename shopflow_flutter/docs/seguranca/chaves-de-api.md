@@ -74,6 +74,19 @@ clássico não é mais aceito em cadastros novos do App Check.
 - [ ] Inclua a `Firebase App Check API` nas restrições da chave de API (passo A).
 - [x] Observe as métricas por alguns dias e só então ative a **aplicação obrigatória** em *Authentication* (*APIs → Authentication → ⋮ → Enforce*). Ativada em 02/12/2026. A regra levou cerca de 10 minutos para valer em todos os servidores; durante esse tempo, parte das chamadas sem token ainda era aceita. Para desfazer: *⋮ → Unenforce*.
 
+#### Token de debug do teste de fumaça (CI)
+
+O reCAPTCHA dá nota de robô ao Chromium headless dos runners do GitHub (IP de
+data center, sem GPU, `navigator.webdriver`) e a troca falha com
+`App attestation failed`. O teste de fumaça usa então um **token de debug**, que
+faz o App Check aceitar aquele navegador sem consultar o reCAPTCHA. Para os
+visitantes do site nada muda.
+
+- [x] *App Check → Apps → app web → ⋮ → Gerenciar tokens de debug*: token `CI smoke` criado em 07/12/2026.
+- [x] Secret `FIREBASE_APPCHECK_DEBUG_TOKEN` no GitHub. Só o job `smoke` o recebe, e o script nunca o imprime.
+- [ ] **O token é uma credencial**: quem o tem passa pelo App Check. Nunca o coloque em arquivo, chat ou log. Se vazar, apague-o na mesma tela do console (vale na hora), crie outro e atualize o secret.
+- Para rodar o teste localmente com o token: defina `FIREBASE_APPCHECK_DEBUG_TOKEN` só na sessão do terminal. Sem a variável, o teste exercita o reCAPTCHA de verdade, que também pode recusar depois de muitas execuções seguidas.
+
 ### F. Custos e alertas
 
 - [ ] No plano Blaze, crie um orçamento com alertas em *Faturamento → Orçamentos e alertas* (50 %, 90 % e 100 %). No plano Spark não há cobrança.
@@ -167,7 +180,7 @@ Rodam com `bash tool/test_all.sh` (ou `.	ool	est_all.ps1`) e no job `test` do CI
 | `test/app/bootstrap_test.dart` (mocktail) | Com config completa, o Firebase é inicializado uma vez antes do app. Sem config, nada de tela branca: aparece o motivo, e o Firebase e o app não são iniciados. Se o Firebase falhar, aparece uma tela de erro, e a chave não vai para a tela nem para os logs. |
 | `test/app/pages/config_error_app_test.dart` | Tela de erro legível, copiável e sem overflow em telas estreitas. |
 | `test/security/secrets_policy_test.dart` | Nenhuma chave, token ou chave privada nos arquivos versionados. Também confere o `.gitignore`, o modelo de config, o E2E com valores fictícios, o `launch.json` e o `web_dev_config.yaml` na porta liberada, a regra de site **sem caminho** no checklist e os secrets no CI. |
-| `tool/smoke/app_check_smoke.mjs` (job `smoke` do CI, depois do deploy) | No site publicado, tenta um login com credenciais fictícias e confere a troca de token do App Check (HTTP 200), o cabeçalho na chamada de login, a resposta `INVALID_LOGIN_CREDENTIALS`, a mensagem na tela e, por fim, que o mesmo login **sem** o token é recusado com 401 (prova de que a aplicação obrigatória está ligada). O cabeçalho `X-Firebase-AppCheck` vai **mesmo quando a troca falha**, porque o SDK manda um token substituto: por isso o teste confere o HTTP 200 da troca. Para rodar localmente: `cd tool/smoke && npm ci && npx playwright install chromium && node app_check_smoke.mjs <url>`. |
+| `tool/smoke/app_check_smoke.mjs` (job `smoke` do CI, depois do deploy) | No site publicado, tenta um login com credenciais fictícias e confere a troca de token do App Check (HTTP 200), o cabeçalho na chamada de login, a resposta `INVALID_LOGIN_CREDENTIALS`, a mensagem na tela e, por fim, que o mesmo login **sem** o token é recusado com 401 (prova de que a aplicação obrigatória está ligada). No CI, usa o token de debug do App Check (`FIREBASE_APPCHECK_DEBUG_TOKEN`) e exige a troca `exchangeDebugToken`. O cabeçalho `X-Firebase-AppCheck` vai **mesmo quando a troca falha**, porque o SDK manda um token substituto: por isso o teste confere o HTTP 200 da troca. Para rodar localmente: `cd tool/smoke && npm ci && npx playwright install chromium && node app_check_smoke.mjs <url>`. |
 | `tool/test_pre_commit.sh` | O hook bloqueia chaves, tokens, chaves privadas, `config/*.json`, `.env` e keystores, e permite os modelos e a remoção de chaves antigas. |
 
 ## 7. Se uma chave vazar

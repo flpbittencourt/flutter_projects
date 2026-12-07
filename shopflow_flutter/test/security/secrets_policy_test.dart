@@ -327,6 +327,24 @@ void main() {
       );
     }, skip: skip);
 
+    test('só o teste de fumaça recebe o token de debug do App Check', () {
+      final text = workflow!.readAsStringSync();
+      const secret = 'secrets.FIREBASE_APPCHECK_DEBUG_TOKEN';
+      final smokeStart = text.indexOf(RegExp(r'^  smoke:', multiLine: true));
+
+      expect(secret.allMatches(text), hasLength(1));
+      expect(text.indexOf(secret), greaterThan(smokeStart));
+    }, skip: skip);
+
+    test('com o token de debug, o teste exige a troca de debug', () {
+      final script = File('tool/smoke/app_check_smoke.mjs').readAsStringSync();
+
+      expect(script, contains('process.env.FIREBASE_APPCHECK_DEBUG_TOKEN'));
+      expect(script, contains('self.FIREBASE_APPCHECK_DEBUG_TOKEN = token'));
+      expect(script, contains("'exchangeDebugToken'"));
+      expect(script, contains('exchangeMethod === expectedExchange'));
+    });
+
     test('o teste de fumaça confere a troca de token do App Check', () {
       final script = File('tool/smoke/app_check_smoke.mjs').readAsStringSync();
 

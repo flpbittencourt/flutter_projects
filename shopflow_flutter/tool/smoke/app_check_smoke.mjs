@@ -3,7 +3,8 @@
 // Abre o site num Chromium headless, tenta entrar com credenciais FALSAS e
 // confere, na ordem:
 //   1. a tela de login aparece;
-//   2. o App Check troca o token do reCAPTCHA Enterprise (HTTP 200);
+//   2. o App Check troca o token (HTTP 200): do reCAPTCHA Enterprise ou, com
+//      FIREBASE_APPCHECK_DEBUG_TOKEN definido, o token de debug;
 //   3. a chamada de login ao Firebase leva o cabeçalho X-Firebase-AppCheck;
 //   4. o Firebase responde INVALID_LOGIN_CREDENTIALS (chave e restrições OK);
 //   5. o app mostra "E-mail ou senha incorretos.";
@@ -11,6 +12,14 @@
 //
 // Uso: node tool/smoke/app_check_smoke.mjs <url> [pasta-dos-prints]
 // Sai com código 0 se tudo passar e 1 se algo falhar.
+//
+// Token de debug do App Check (variável de ambiente
+// FIREBASE_APPCHECK_DEBUG_TOKEN, secret do CI): o reCAPTCHA Enterprise dá nota
+// baixa a navegadores headless em IPs de data center (runners do GitHub) e a
+// troca falha com "App attestation failed". Com o token, cadastrado em
+// App Check > Gerenciar tokens de debug, o App Check aceita este navegador sem
+// consultar o reCAPTCHA. Sem ele, o teste exercita o reCAPTCHA de verdade.
+// O passo 6 (login sem token recusado) vale nos dois modos.
 //
 // Segurança: não imprime chaves nem tokens (só URLs sem query string, códigos
 // HTTP e mensagens de erro do Firebase). As credenciais usadas são fictícias.
@@ -39,11 +48,28 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 
+const debugToken = process.env.FIREBASE_APPCHECK_DEBUG_TOKEN?.trim() ?? '';
+const expectedExchange = debugToken
+  ? 'exchangeDebugToken'
+  : 'exchangeRecaptchaEnterpriseToken';
+console.log(
+  debugToken
+    ? 'App Check: token de debug (FIREBASE_APPCHECK_DEBUG_TOKEN)'
+    : 'App Check: reCAPTCHA Enterprise',
+);
+
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+if (debugToken) {
+  // Precisa existir antes do App Check iniciar: o SDK JS lê esta global.
+  await page.addInitScript((token) => {
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = token;
+  }, debugToken);
+}
 
 let exchangeStatus = null;
 let exchangeError = '';
+let exchangeMethod = null;
 let loginHadAppCheck = null;
 let loginUrl = null;
 let loginStatus = null;
@@ -66,6 +92,7 @@ page.on('response', async (res) => {
   };
   if (u.includes('firebaseappcheck.googleapis.com') && u.includes(':exchange')) {
     exchangeStatus = res.status();
+    exchangeMethod = strip(u).split(':').pop();
     if (res.status() >= 400) exchangeError = await readError();
     console.log(`  ← ${res.status()} ${strip(u).split('/').pop()}`);
   } else if (u.includes('identitytoolkit.googleapis.com')) {
@@ -124,9 +151,13 @@ try {
     await page.screenshot({ path: join(outDir, 'login.png') });
 
     check(
-      'o App Check troca o token do reCAPTCHA Enterprise',
-      exchangeStatus === 200,
-      exchangeStatus === null ? 'nenhuma troca observada' : `HTTP ${exchangeStatus} ${exchangeError}`,
+      debugToken
+        ? 'o App Check troca o token de debug do CI'
+        : 'o App Check troca o token do reCAPTCHA Enterprise',
+      exchangeStatus === 200 && exchangeMethod === expectedExchange,
+      exchangeStatus === null
+        ? 'nenhuma troca observada'
+        : `HTTP ${exchangeStatus} ${exchangeMethod} ${exchangeError}`.trim(),
     );
     check(
       'o login leva o cabeçalho X-Firebase-AppCheck',

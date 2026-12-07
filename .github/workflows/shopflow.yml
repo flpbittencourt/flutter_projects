@@ -272,9 +272,14 @@ jobs:
           npx playwright install --with-deps chromium
       # Logo após o deploy, a CDN do GitHub Pages pode ainda servir a versão
       # anterior: até 3 tentativas, com 30 s entre elas.
+      # Token de debug do App Check (App Check > Gerenciar tokens de debug):
+      # o reCAPTCHA Enterprise dá nota baixa ao Chromium headless em IP de
+      # data center e recusa a troca ("App attestation failed"). Só este job
+      # recebe o secret; o script nunca o imprime.
       - name: Login com App Check no site publicado
         env:
           SITE_URL: ${{ needs.deploy.outputs.page_url }}
+          FIREBASE_APPCHECK_DEBUG_TOKEN: ${{ secrets.FIREBASE_APPCHECK_DEBUG_TOKEN }}
         run: |
           for attempt in 1 2 3; do
             if node tool/smoke/app_check_smoke.mjs "$SITE_URL" smoke-output; then
