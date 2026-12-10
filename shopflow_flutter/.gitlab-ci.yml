@@ -106,7 +106,7 @@ codegen:
 test:
   stage: test
   script:
-    - bash tool/test_all.sh --coverage
+    - bash tool/test_all.sh --coverage --skip-e2e
   coverage: '/Total coverage: \d+\.\d+%/'
   artifacts:
     when: always

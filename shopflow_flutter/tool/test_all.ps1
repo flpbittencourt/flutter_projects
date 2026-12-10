@@ -1,6 +1,9 @@
 # Executa os testes de todos os pacotes do workspace (Windows/PowerShell).
-# Uso: .\tool\test_all.ps1 [-Coverage]
-param([switch]$Coverage)
+# Roda: testes de unidade/widget de cada pacote, testes do hook de pre-commit
+# e os cenarios E2E do login (Patrol, contra o Firebase Auth Emulator).
+# Uso: .\tool\test_all.ps1 [-Coverage] [-SkipE2E]
+#   -SkipE2E  pula o E2E (o CI ja o roda em um job proprio)
+param([switch]$Coverage, [switch]$SkipE2E)
 
 $root = Split-Path -Parent $PSScriptRoot
 $dirs = @($root) +
@@ -26,6 +29,16 @@ if ($gitBash -and (Test-Path $gitBash)) {
   if ($LASTEXITCODE -ne 0) { $failed = $true }
 } else {
   Write-Warning 'Git Bash nao encontrado: testes do hook de pre-commit pulados.'
+}
+
+# E2E do login (Patrol + Firebase Auth Emulator). Requer firebase-tools, Java
+# e patrol_cli (docs/testes/cenarios-login.md).
+if ($SkipE2E) {
+  Write-Host '> E2E do login pulado (-SkipE2E)' -ForegroundColor Yellow
+} else {
+  Write-Host '> E2E do login (Patrol + Auth Emulator)' -ForegroundColor Cyan
+  & powershell -NoProfile -ExecutionPolicy Bypass -File "$root\tool\e2e_login_emulator.ps1"
+  if ($LASTEXITCODE -ne 0) { $failed = $true }
 }
 
 if ($failed) { exit 1 }

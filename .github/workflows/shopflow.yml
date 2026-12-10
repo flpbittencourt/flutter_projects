@@ -116,7 +116,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Testes de todos os pacotes (com cobertura)
-        run: bash tool/test_all.sh --coverage
+        run: bash tool/test_all.sh --coverage --skip-e2e  # o E2E roda no job "e2e"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

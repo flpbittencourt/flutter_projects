@@ -3,6 +3,9 @@
 # Ativação (uma vez por clone): git config core.hooksPath .githooks
 # Detalhes: shopflow_flutter/docs/seguranca/chaves-de-api.md
 #
+# Depois da varredura, roda os testes do app (unidade/widget + E2E do login com
+# Patrol) quando o commit toca código. Veja run_tests abaixo.
+#
 # Usa o gitleaks quando instalado (detecção completa). Sem ele, aplica uma
 # verificação básica por expressões regulares sobre as linhas adicionadas.
 set -euo pipefail
@@ -15,6 +18,43 @@ fail() {
   echo "  os secrets do CI. Veja shopflow_flutter/docs/seguranca/chaves-de-api.md." >&2
   echo "  Falso positivo? Ajuste o .gitleaks.toml (nunca use --no-verify)." >&2
   exit 1
+}
+
+# 3) Testes (unidade/widget + E2E). Só quando há código staged; commits só de
+# docs/CI não pagam esse custo. Em repositórios sem o app (como os temporários
+# de tool/test_pre_commit.sh) não há o que rodar. SHOPFLOW_SKIP_TESTS=1 pula
+# SÓ os testes (emergência, ex.: WIP local); a varredura de segredos sempre
+# roda, e o CI roda tudo de novo.
+run_tests() {
+  local top app
+  top="$(git rev-parse --show-toplevel)"
+  app="$top/shopflow_flutter"
+  [[ -f "$app/tool/test_all.sh" ]] || return 0
+  if [[ "${SHOPFLOW_SKIP_TESTS:-}" == "1" ]]; then
+    echo "⚠ pre-commit: testes pulados (SHOPFLOW_SKIP_TESTS=1); o CI roda tudo." >&2
+    return 0
+  fi
+  if ! git diff --cached --name-only --diff-filter=ACMR |
+    grep -Eq '^shopflow_flutter/(lib|features|packages|patrol_test|test|web|assets|tool)/|^shopflow_flutter/pubspec\.(yaml|lock)$'; then
+    echo "ℹ pre-commit: nenhum código staged, testes pulados." >&2
+    return 0
+  fi
+  echo "▶ pre-commit: testes de unidade/widget + E2E do login (pode levar alguns minutos)..." >&2
+  local code=0
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+      # Windows: o E2E usa os scripts PowerShell (não exigem jq).
+      (cd "$app" && powershell.exe -NoProfile -ExecutionPolicy Bypass -File tool/test_all.ps1) || code=$?
+      ;;
+    *)
+      (cd "$app" && bash tool/test_all.sh) || code=$?
+      ;;
+  esac
+  if [[ $code -ne 0 ]]; then
+    echo "" >&2
+    echo "✖ COMMIT BLOQUEADO: os testes falharam (veja acima)." >&2
+    exit 1
+  fi
 }
 
 # 1) Arquivos que nunca devem ser versionados, mesmo com `git add -f`.
@@ -34,6 +74,7 @@ if command -v gitleaks >/dev/null 2>&1; then
   else
     gitleaks protect --staged --redact --no-banner -v || fail "O gitleaks encontrou segredos (veja acima)."
   fi
+  run_tests
   exit 0
 fi
 
@@ -57,3 +98,4 @@ for p in "${patterns[@]}"; do
   fi
 done
 echo "ℹ pre-commit: verificação básica OK. Instale o gitleaks para a verificação completa." >&2
+run_tests

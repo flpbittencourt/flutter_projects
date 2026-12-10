@@ -62,6 +62,7 @@ shopflow_flutter/
 │   │                            Money (VO), Dio + interceptors (auth, refresh, retry),
 │   │                            FeatureModule, DependencyScope
 │   └── design_system/         ← shopflow_design_system: tokens, tema, componentes Ds*
+├── assets/images/             ← imagens do app (ex.: shop-flow-logo.svg, usada no login)
 ├── features/                  ← microfrontends (veja features/README.md)
 ├── test/                      ← testes do app shell
 ├── patrol_test/               ← testes E2E (patrol)
@@ -85,8 +86,10 @@ As features não dependem umas das outras. O shell é o único que conhece todas
 
 > **Chaves e segredos não ficam no repositório.** Antes de rodar, copie
 > `config/firebase.web.example.json` para `config/firebase.web.json` (ignorado
-> pelo git) e preencha. Ative o bloqueio de segredos uma vez por clone com
-> `git config core.hooksPath .githooks`. Guia completo e checklist do console:
+> pelo git) e preencha. Ative o hook de pre-commit uma vez por clone com
+> `git config core.hooksPath .githooks`: ele bloqueia segredos e, quando o commit
+> toca código, roda os testes de unidade/widget **e o E2E do login** (alguns
+> minutos; `SHOPFLOW_SKIP_TESTS=1` pula só os testes, nunca a varredura). Guia completo e checklist do console:
 > [docs/seguranca/chaves-de-api.md](docs/seguranca/chaves-de-api.md).
 
 | Ação | Comando |
@@ -96,7 +99,8 @@ As features não dependem umas das outras. O shell é o único que conhece todas
 | Trocar a API | acrescente `--dart-define=API_BASE_URL=https://...` ao comando acima |
 | Analisar | `flutter analyze` |
 | Formatar | `dart format .` |
-| Testar tudo | `bash tool/test_all.sh` ou `.\tool\test_all.ps1` |
+| Testar tudo (unidade/widget + hook + **E2E do login**) | `bash tool/test_all.sh` ou `.\tool\test_all.ps1` (E2E exige firebase-tools, Java e patrol_cli) |
+| Testar sem o E2E | `bash tool/test_all.sh --skip-e2e` ou `.\tool\test_all.ps1 -SkipE2E` |
 | Testar com cobertura | `bash tool/test_all.sh --coverage` |
 | Gerar código JSON (em uma feature) | `dart run build_runner build -d` |
 | Testes E2E | `patrol test --device chrome` (requer `dart pub global activate patrol_cli`) |

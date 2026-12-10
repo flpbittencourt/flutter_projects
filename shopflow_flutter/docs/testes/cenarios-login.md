@@ -122,6 +122,17 @@ patrol test --device chrome -t patrol_test/login_test.dart \
 
 O relatório é gerado em `playwright-report/` (ignorado pelo git).
 
+### Dentro do fluxo de testes
+
+O E2E (modo emulador) já faz parte de:
+
+- `tool/test_all.ps1` / `tool/test_all.sh`: roda depois dos testes de unidade
+  e widget; `-SkipE2E` / `--skip-e2e` pula (o CI usa isso no job `test`, pois
+  o job `e2e` já o executa);
+- hook `.githooks/pre-commit`: quando o commit toca código, roda o
+  `test_all` completo (unidade + widget + E2E) e bloqueia o commit se falhar.
+  `SHOPFLOW_SKIP_TESTS=1` pula só os testes (nunca a varredura de segredos).
+
 ## Cuidados
 
 - **Firebase real:** muitas senhas erradas seguidas (cenário 6) fazem o Firebase bloquear
@@ -152,3 +163,17 @@ Rodam com `bash tool/test_all.sh` e não usam o Firebase real.
 |---|---|---|
 | 2026-12-01 | Firebase real, 1 a 5 (sem credenciais; 6 e 7 pulados) | ✅ 5 aprovados, 2 pulados |
 | 2026-12-01 | Emulador, 1 a 7 | ✅ 7 aprovados |
+
+## Verificação visual (teste de widget, não E2E)
+
+Coberta por `features/auth/test/presentation/widgets/login_brand_header_test.dart`
+e `login_view_test.dart`.
+
+### A. Cabeçalho da marca
+- **Dado** a tela de login
+- **Então** acima do cartão, centralizados, vejo a logo SVG do ShopFlow e,
+  8 px abaixo, o nome "ShopFlow" ("Shop" + "Flow" em `#74B816`); o antigo
+  título "Entrar" não existe mais (só o botão)
+- **Tema claro:** a logo fica sem fundo e "Shop" usa a cor do texto do tema
+- **Tema escuro:** a logo ganha fundo branco e "Shop" fica branco
+

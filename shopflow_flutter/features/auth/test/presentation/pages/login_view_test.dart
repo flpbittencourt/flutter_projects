@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:feature_auth/src/presentation/cubits/login_cubit.dart';
 import 'package:feature_auth/src/presentation/cubits/login_state.dart';
 import 'package:feature_auth/src/presentation/pages/login_page.dart';
+import 'package:feature_auth/src/presentation/widgets/login_brand_header.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,15 +27,23 @@ void main() {
     when(() => cubit.sendPasswordReset(any())).thenAnswer((_) async {});
   });
 
-  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(
-      theme: DsTheme.light(),
-      home: BlocProvider<LoginCubit>.value(
-        value: cubit,
-        child: const LoginView(),
+  Future<void> pump(WidgetTester tester) {
+    // O cabeçalho (logo de 128 px) empurra o formulário para baixo: uma
+    // janela mais alta evita ter que rolar para alcançar os botões.
+    tester.view
+      ..physicalSize = const Size(1000, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: DsTheme.light(),
+        home: BlocProvider<LoginCubit>.value(
+          value: cubit,
+          child: const LoginView(),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Finder field(String hint) => find.widgetWithText(TextFormField, hint);
   final submit = find.widgetWithText(DsButton, 'Entrar');
@@ -56,6 +65,20 @@ void main() {
     expect(
       tester.getTopLeft(submit).dy,
       greaterThan(tester.getTopLeft(find.text('Esqueceu sua senha?')).dy),
+    );
+  });
+
+  testWidgets('logo e nome ficam acima do formulário, sem o título Entrar', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    expect(find.byType(LoginBrandHeader), findsOneWidget);
+    // Só o botão tem o texto "Entrar": o antigo título saiu.
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(LoginBrandHeader)).dy,
+      lessThan(tester.getTopLeft(find.text('Continuar com o Google')).dy),
     );
   });
 

@@ -8,6 +8,7 @@ import '../cubits/login_cubit.dart';
 import '../cubits/login_state.dart';
 import '../validators/login_validators.dart';
 import '../widgets/google_logo.dart';
+import '../widgets/login_brand_header.dart';
 
 /// Page: cria o [LoginCubit] via DI e entrega a [LoginView].
 class LoginPage extends StatelessWidget {
@@ -22,7 +23,7 @@ class LoginPage extends StatelessWidget {
 
 /// View: UI pura da tela de login (testada com um Cubit mockado).
 ///
-/// Estrutura: título → Google → "ou" → e-mail → senha →
+/// Estrutura: logo + nome (fora do cartão) → Google → "ou" → e-mail → senha →
 /// "Esqueceu sua senha?" → Entrar.
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -97,13 +98,6 @@ class _LoginViewState extends State<LoginView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Entrar',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: DsSpacing.lg),
                 DsButton(
                   label: 'Continuar com o Google',
                   variant: DsButtonVariant.secondary,
@@ -168,14 +162,23 @@ class _LoginViewState extends State<LoginView> {
               constraints: const BoxConstraints(maxWidth: LoginView.maxWidth),
               // Em telas largas o formulário fica num cartão, como na
               // referência; no celular ocupa a tela, sem moldura.
-              child: isWide
-                  ? Card(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const LoginBrandHeader(),
+                  const SizedBox(height: DsSpacing.lg),
+                  if (isWide)
+                    Card(
                       child: Padding(
                         padding: const EdgeInsets.all(DsSpacing.xl),
                         child: form,
                       ),
                     )
-                  : form,
+                  else
+                    form,
+                ],
+              ),
             ),
           ),
         ),
